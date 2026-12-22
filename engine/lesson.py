@@ -21,6 +21,7 @@ import json
 import random
 import re
 
+from . import curriculum
 from . import sets as sets_mod
 from . import moments, puppet
 from .gemini import ask
@@ -31,35 +32,7 @@ NARRATOR = "narrator"
 MARSHA = "marsha"
 
 # The classes nursing students take - one YouTube playlist each. Seeds keep topics classic and exam-relevant.
-CLASSES = {
-    "fundamentals": ("Fundamentals of Nursing", ["skin integrity: pressure injury stages 1-4, Braden scale and turning every 2 hours", "C. diff: contact precautions, soap and water not alcohol gel", "isolation precautions: airborne vs droplet vs contact vs protective", "fall risk: a resident found on the floor, what to do first", "fall prevention in older adults", "restraint alternatives", "infection control and hand hygiene", "vital signs", "fall prevention",
-                     "pressure injury prevention", "safe patient handling", "nursing process (ADPIE)", "documentation",
-                     "isolation precautions", "pain assessment", "oxygen therapy basics", "patient rights and consent"]),
-    "assessment": ("Health Assessment", ["lung sounds", "heart sounds", "neuro checks and level of consciousness",
-                   "skin and wound assessment", "abdominal assessment", "head-to-toe assessment", "pain scales",
-                   "edema and circulation checks", "focused vs comprehensive assessment"]),
-    "patho": ("Pathophysiology", ["heart failure", "diabetes type 1 vs type 2", "COPD vs asthma", "sepsis and shock",
-              "stroke", "fluid and electrolyte imbalances", "acid-base balance", "kidney injury", "inflammation and healing"]),
-    "pharm": ("Pharmacology", ["polypharmacy and the Beers criteria in older adults", "insulin types and timing", "anticoagulants and bleeding precautions", "digoxin safety",
-              "opioids and respiratory depression", "antihypertensives", "diuretics and potassium", "antibiotics and allergies",
-              "the rights of medication administration", "high-alert medications"]),
-    "medsurg": ("Medical-Surgical Nursing", ["delirium vs dementia", "UTI that shows up as confusion in an older adult", "dysphagia and aspiration precautions", "ER triage: who gets seen first", "triage red flags at the front door",
-                "chest pain in the ER", "post-op care", "GI bleed", "diabetic emergencies",
-                "respiratory distress", "blood transfusion reactions", "DVT and PE", "post-op complications", "pneumonia"]),
-    "maternal": ("Maternal-Newborn Nursing", ["fetal heart rate monitoring", "postpartum hemorrhage", "preeclampsia",
-                 "newborn assessment and APGAR", "breastfeeding support", "stages of labor", "Rh incompatibility"]),
-    "peds": ("Pediatric Nursing", ["growth and development milestones", "dehydration in children", "pediatric asthma",
-             "fever and febrile seizures", "pediatric medication safety", "respiratory infections in kids"]),
-    "mental": ("Psychiatric / Mental Health Nursing", ["therapeutic communication", "suicide risk assessment and safety",
-               "de-escalating agitation", "alcohol withdrawal", "depression care", "anxiety and panic", "psychosis"]),
-    "community": ("Community & Public Health Nursing", ["long-term care and nursing home nursing", "end-of-life comfort care and hospice", "home health visit safety check", "home visit: spotting a declining patient",
-                  "vaccination", "disease outbreaks and contact tracing",
-                  "health education", "home health safety", "screening programs", "social determinants of health"]),
-    "ebp": ("Evidence-Based Practice / Nursing Research", ["levels of evidence", "reading a research article",
-            "PICO questions", "quality improvement", "turning evidence into practice"]),
-    "leadership": ("Nursing Leadership & Management", ["delegation to aides and LPNs", "prioritizing multiple patients",
-                   "SBAR handoff", "speaking up about an unsafe order", "conflict on the unit", "staffing and assignments"]),
-}
+CLASSES = curriculum.PROGRAM          # the whole nursing program: course key -> (name, every topic it teaches)
 
 RULES = f"""SHOW RULES (owner rules, always follow):
 - "Make Nursing Click" is an animated study channel for nursing students and new nurses. Goal: take the pain out of
@@ -113,6 +86,7 @@ RULES = f"""SHOW RULES (owner rules, always follow):
 - SHOW WHAT IS SAID (owner rule): when a line talks about something you could see (insulin, an IV, a patient in bed,
   a monitor, a wound, bleeding, a pill cup, a glucose check, oxygen, a newborn...), give it a "moment" so the screen
   shows it. Use a library moment when one fits; otherwise "custom" with a one-sentence "picture" description.
+{curriculum.NCLEX_RULE}
 {PLAIN_RULE}
 - In nursing, real terms matter: use the correct medical word, then explain it right away in plain words
   ("hypoglycemia - that's low blood sugar")."""
@@ -258,11 +232,12 @@ def _all_sets() -> list[dict]:
     return KNOWN_SETS or FIXED_SETS
 
 
-def plan(model: str, minutes: float, done_topics: list[str], focus: str | None = None) -> dict:
-    """Pick today's topic (1-3 classes) and outline the cases. Avoids topics already covered."""
+def plan(model: str, minutes: float, done_topics: list[str], focus: tuple[str, str]) -> dict:
+    """Outline today's lesson around the program topic in `focus` (course key, topic)."""
     rnd = random.Random()
-    keys = [focus] if focus in CLASSES else rnd.sample(list(CLASSES), 4)
-    seeds = {k: CLASSES[k][1] for k in keys}
+    key, topic = focus
+    keys = [key] + rnd.sample([k for k in CLASSES if k != key], 2)
+    seeds = {k: CLASSES[k][1][:8] for k in keys}
     n_cases = 4 if minutes >= 16 else 3
     prompt = f"""You plan one episode of "Make Nursing Click" ({minutes:.0f} minutes, about {int(minutes * WPM)} spoken words).
 {RULES}
@@ -270,13 +245,15 @@ CAST (nurses and doctors who can appear in cases): {_cast_text()}
 HOSPITAL SETS: {_sets_text()}
 CLASS OPTIONS (key: name: example topics): {_j({k: [CLASSES[k][0], seeds[k]] for k in keys})}
 ALL CLASS KEYS: {list(CLASSES)}
-TOPICS ALREADY COVERED (do not repeat them): {done_topics[-60:]}
+RECENT LESSONS (use new patients and new angles): {done_topics[-30:]}
 
-Choose ONE focused topic students search for and struggle with. Include an ER triage case whenever the topic allows. An episode may mix 1-3 classes when the topic truly
+TODAY'S PROGRAM TOPIC (required): "{topic}" from {CLASSES[key][0]}. Build the whole lesson around it.
+Include an ER triage or nursing home case whenever the topic allows. An episode may mix 1-3 classes when the topic truly
 spans them (e.g. heart failure: patho + pharm + med-surg). Then outline {n_cases} realistic cases on the unit.
 Return JSON:
 {{"topic": "short topic", "title": "YouTube-style episode title (curiosity + clarity, no clickbait lies)",
-  "classes": ["1-3 class keys, main one first"],
+  "classes": ["1-3 class keys, main one first ({key})"],
+  "client_need": "the NCLEX client-need category this lesson trains (one of {curriculum.CLIENT_NEEDS})",
   "think_like_a_nurse": "the one way of thinking this episode teaches, in one sentence",
   "real_life": "1-2 sentences: why this matters on a real shift",
   "cases": [ {{"title": "case title", "class": "class key", "set": "one set id",
@@ -292,7 +269,11 @@ Return JSON:
   "recap_points": ["3-4 short think-like-a-nurse takeaways"]}}
 Each case has 1-3 steps (a step can be later the same shift or the next shift)."""
     out = _ask(prompt, model, 1.0)
-    out["classes"] = [c for c in out.get("classes", []) if c in CLASSES][:3] or [keys[0]]
+    out["classes"] = [c for c in out.get("classes", []) if c in CLASSES][:3] or [key]
+    if out["classes"][0] != key:
+        out["classes"] = [key] + [c for c in out["classes"] if c != key][:2]
+    out["client_need"] = out.get("client_need") if out.get("client_need") in curriculum.CLIENT_NEEDS else ""
+    out["curriculum_topic"] = topic
     cases = [c for c in out.get("cases", []) if isinstance(c, dict) and c.get("steps")]
     for c in cases:                                   # a new location the case needs: built from the kit, kept for later
         ns = c.get("new_set")
@@ -471,7 +452,9 @@ def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bib
     """The whole episode script. Raises if fewer than 2 cases survive the clinical review.
     New locations a case needs are added to bible["sets"] so later lessons (and the renderer) have them."""
     KNOWN_SETS[:] = list((bible or {}).get("sets") or FIXED_SETS)
-    pl = plan(model, minutes, done_topics)
+    focus = curriculum.next_topic(done_topics)
+    print(f"[lesson] program topic: {focus[1]} ({CLASSES[focus[0]][0]}) - {curriculum.coverage(done_topics)}")
+    pl = plan(model, minutes, done_topics, focus)
     if bible is not None:
         bible["sets"] = list(KNOWN_SETS)
     print(f"[lesson] Ep{n}: \"{pl['title']}\" ({pl['topic']}; {', '.join(pl['classes'])}), {len(pl['cases'])} cases planned")
@@ -500,7 +483,8 @@ def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bib
     meta = youtube_meta(pl, model)
     script = {"n": n, "title": pl["title"], "topic": pl["topic"], "classes": pl["classes"],
               "think_like_a_nurse": pl.get("think_like_a_nurse", ""), "intro": intro, "cases": cases, "recap": recap,
-              "youtube": meta, "review": review_log}
+              "youtube": meta, "review": review_log, "curriculum_topic": pl["curriculum_topic"],
+              "client_need": pl.get("client_need", "")}
     script["scenes"] = [sc for c in cases for sc in c["scenes"]]   # flat list (thumbnail, history, pictures)
     words = sum(len(l["text"].split()) for l in intro + recap) + sum(
         len(l["text"].split()) for c in cases for sc in c["scenes"] for l in sc["lines"]) + sum(

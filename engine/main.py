@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from . import episode, google_io, lesson, story
+from . import curriculum, episode, google_io, lesson, story
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 YT_SECRET = "YT_REFRESH_TOKEN"
@@ -78,6 +78,7 @@ def description(script: dict, cfg: dict) -> str:
     cases = "\n".join(f"• Case {i + 1}: {c.get('title', '')}" for i, c in enumerate(script.get("cases", [])))
     parts = [yt.get("description", "").strip(),
              f"📚 Classes: {classes}" if classes else "",
+             f"🎯 NCLEX focus: {script['client_need']}" if script.get("client_need") else "",
              f"🩺 In this lesson:\n{cases}" if cases else "",
              f"🧠 Think like a nurse: {script['think_like_a_nurse']}" if script.get("think_like_a_nurse") else "",
              "🎬 New lessons every day at 5 AM, 12 PM and 7 PM (New York time). Subscribe and study without the pain.",
@@ -190,7 +191,7 @@ def run(args) -> int:
     draft_name = f"draft_lesson_{n}.json"
     script = None if args.rewrite else read(draft_name, None)
     if not isinstance(script, dict) or not script.get("cases"):
-        done = [h.get("topic", "") for h in state["history"]][-200:]
+        done = [h.get("curriculum_topic") or h.get("topic", "") for h in state["history"]]
         script = lesson.write_lesson(n, cfg["schedule"].get("minutes", 17), model, done, bible)
         write(draft_name, script)
         write("bible.json", bible)
@@ -232,13 +233,16 @@ def run(args) -> int:
             slot = ready
         vid = yt.upload(mp4, meta, slot.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), category_id="27")  # Education
         entry = {"n": n, "slot": slot_key(slot.astimezone(tz)), "video_id": vid, "title": title,
-                 "topic": script.get("topic", ""), "classes": script.get("classes", []),
+                 "topic": script.get("topic", ""), "curriculum_topic": script.get("curriculum_topic", ""),
+                 "client_need": script.get("client_need", ""), "classes": script.get("classes", []),
                  "publish_at": slot.isoformat(), "made": now.isoformat()}
         state["history"].append(entry)
         write_state(state)                        # saved first: a later error can never cause a double upload
         report = [f"<p>✅ <b>Lesson {n}: {title}</b> scheduled for {slot.astimezone(tz):%A %b %d, %I:%M %p} — "
                   f"<a href='https://studio.youtube.com/video/{vid}/edit'>review in Studio</a></p>",
-                  f"<p>Topic: {script.get('topic', '')}<br>Cases cleared by the clinical review: {len(script.get('cases', []))}</p>"]
+                  f"<p>Topic: {script.get('topic', '')} · NCLEX: {script.get('client_need') or '-'}<br>"
+                  f"Cases cleared by the clinical review: {len(script.get('cases', []))}<br>"
+                  f"Program: {curriculum.coverage([h.get('curriculum_topic', '') for h in state['history']])}</p>"]
         dropped = [r for r in script.get("review", []) if not r.get("cleared")]
         if dropped:
             report.append("<p>Cases dropped by the review: " + "; ".join(r["case"] for r in dropped) + "</p>")
