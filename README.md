@@ -24,10 +24,16 @@ questions, reviewed, answer key with rationales) go to Drive: `Make Nursing Clic
 Own topic order and own state file (`website_state.json`), so the public schedule and story are never touched.
 Workflow: *Make Nursing Click website study day* (3:23 AM New York, backup 10:23 AM).
 
+**Picture quality (owner rule):** videos are 1440p (2560×1440). Every room, person and picture is drawn at full
+size, 16% larger than the screen, so camera zooms only ever shrink them (never stretched); cards, captions and bubbles
+are drawn at 1440p; encoded at high quality (x264 medium, CRF 17). Layout numbers stay in 1920×1080 design units
+(`engine/res.py`).
+
 ## Files
 - `engine/lesson.py` — classes, cast (nurses + doctors), rules, planner, case writer, clinical reviewer
 - `engine/episode.py` — timeline, cards, quiz countdowns, Your-call pauses, thumbnail, Shorts
 - `engine/clinical.py` — clinical pictures; `engine/puppet.py` — characters (Nurse Marsha); `engine/sets.py` — locations
+- `engine/res.py` — the resolution: 1440p output, design units, the never-stretch headroom
 - `engine/main.py` — the run: slot, write, review, render, upload, playlists, Short, email; `--website` study day
 - `engine/practice.py` — the website practice-question PDF (written, reviewed, built)
 - `engine/comments.py`, `engine/watchdog.py` — replies and the safety checks

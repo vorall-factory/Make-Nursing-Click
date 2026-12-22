@@ -19,12 +19,13 @@ from __future__ import annotations
 import math
 import random
 import re
+from functools import lru_cache
 
 import cairocffi as cairo
 import cv2
 import numpy as np
 
-from . import moments, puppet
+from . import moments, puppet, res
 from .moments import _ecg, _text, _wall_clock
 from .puppet import ellipse, hx, lin, paint, poly, smooth, stroke
 
@@ -34,6 +35,7 @@ TEAL, MINT, CORAL, DEEP = hx("#14A3A3"), hx("#7FE0C9"), hx("#FF6B5B"), hx("#0B3C
 BLOOD = hx("#b3202b")
 PATIENT_SKINS = ["#8d5524", "#c68642", "#e0ac69", "#f1c27d", "#5c3a1e", "#a0662f", "#6b4128", "#d9a679"]
 GOWN = ["#a9c8e4", "#b7d6c6", "#a7c3dc", "#c2cfe0"]      # real gown blues/greens
+K = res.WORLD                    # owner rule: clinical scenes are drawn at full size (positions stay in design units)
 BED_X, BED_TOP, BED_NEAR = 1060, 560, 900               # bed centre, far edge of the mattress, near edge (footboard)
 
 
@@ -244,16 +246,47 @@ assert set(CLINICAL) == set(SCENES) | BOARDS, "every clinical picture needs a sc
 
 
 # ================================================================== image helpers
+def _dw(img) -> float:
+    """An image's width in design units."""
+    return img.shape[1] / K
+
+
+def _dh(img) -> float:
+    return img.shape[0] / K
+
+
+def _person(spec, pose, expr, mouth, blink, look, height, flip=False):
+    """puppet.render drawn at full size; anchors come back in design units like every position here."""
+    img, an = puppet.render(spec, pose, expr, mouth, blink, look, height * K, flip=flip)
+    return img, {key: (v[0] / K, v[1] / K) for key, v in an.items()}
+
+
 def _alpha_paste(dst, src, x, y):
-    x, y = int(round(x)), int(round(y))
+    """Paste RGBA src onto the full-size frame; x, y in design units."""
+    if isinstance(src, Layer):                        # a trimmed layer carries its own offset
+        src, x, y = src.img, x + src.x / K, y + src.y / K
+    x, y = int(round(x * K)), int(round(y * K))
     h, w = src.shape[:2]
     x0, y0, x1, y1 = max(0, x), max(0, y), min(dst.shape[1], x + w), min(dst.shape[0], y + h)
     if x1 <= x0 or y1 <= y0:
         return
     s = src[y0 - y:y1 - y, x0 - x:x1 - x]
-    a = s[..., 3:4].astype(np.float32) / 255.0
+    a = s[..., 3:4].astype(np.uint16)                 # whole-number blend: fast at full size
     d = dst[y0:y1, x0:x1]
-    d[:] = (s[..., :3] * a + d * (1 - a)).astype(np.uint8)
+    d[:] = ((s[..., :3].astype(np.uint16) * a + d.astype(np.uint16) * (255 - a) + 127) // 255).astype(np.uint8)
+
+
+class Layer:
+    """A see-through layer cut down to the part that has something on it (pixel offset x, y)."""
+    __slots__ = ("img", "x", "y")
+
+    def __init__(self, rgba):
+        ys, xs = np.nonzero(rgba[..., 3])
+        if len(xs) == 0:
+            self.img, self.x, self.y = rgba[:1, :1], 0, 0
+            return
+        self.x, self.y = int(xs.min()), int(ys.min())
+        self.img = rgba[self.y:int(ys.max()) + 1, self.x:int(xs.max()) + 1].copy()
 
 
 def _alpha_rgba(dst, src, x, y):
@@ -271,19 +304,21 @@ def _alpha_rgba(dst, src, x, y):
 
 
 def _surface(w, h):
-    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+    """A transparent canvas w x h design units, drawn at full size."""
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, math.ceil(w * K), math.ceil(h * K))
     ctx = cairo.Context(surf)
+    ctx.scale(K, K)
     ctx.set_line_join(cairo.LINE_JOIN_ROUND); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     return surf, ctx
 
 
-def _to_rgba(surf, w, h):
+def _to_rgba(surf, w=None, h=None):
     surf.flush()
-    a = np.ndarray((h, w, 4), np.uint8, surf.get_data(), strides=(surf.get_stride(), 4, 1)).copy()
-    rgb = a[..., [2, 1, 0]].astype(np.float32)
-    al = a[..., 3:4].astype(np.float32)
-    rgb = np.where(al > 0, rgb * 255.0 / np.maximum(al, 1), 0)      # un-premultiply
-    return np.concatenate([np.clip(rgb, 0, 255).astype(np.uint8), a[..., 3:4]], axis=2)
+    w, h = surf.get_width(), surf.get_height()
+    a = np.ndarray((h, w, 4), np.uint8, surf.get_data(), strides=(surf.get_stride(), 4, 1))
+    al = a[..., 3:4].astype(np.uint32)
+    rgb = (a[..., [2, 1, 0]].astype(np.uint32) * 255 + al // 2) // np.maximum(al, 1)   # un-premultiply, whole numbers
+    return np.concatenate([np.minimum(rgb, 255).astype(np.uint8), a[..., 3:4]], axis=2)
 
 
 # ================================================================== patients
@@ -328,13 +363,21 @@ def _sick_look(name: str, text: str) -> tuple[str, bool]:
 
 
 def _patient_in_bed(spec, t, expr="neutral", height=840, mouth=0, look=None):
-    """The whole patient seen from the foot of the bed (owner-approved look): back against the raised head, gown on,
-    legs coming toward the viewer (foreshortened, widening toward the feet in non-skid socks). Nothing sideways.
-    Returns (RGBA, hip y, hand points)."""
+    """See _bed_body; t sets the blink and where an idle patient looks."""
     if look is None:                                      # owner rule: patients look at the nurse or around, not at us
         look = -0.5 if int(t / 3.0) % 3 else -1.0
-    img, _ = puppet.render(spec, "stand", expr, mouth, (t % 4.1) < 0.15, look, height)
-    k = height / 1000.0
+    out, hip, hands = _bed_body(puppet._key(spec), expr, int(mouth), (t % 4.1) < 0.15, round(max(-1.0, min(1.0, look)) * 2) / 2, height)
+    return out, hip, list(hands)
+
+
+@lru_cache(maxsize=256)
+def _bed_body(key, expr, mouth, blink, look, height):
+    """The whole patient seen from the foot of the bed (owner-approved look): back against the raised head, gown on,
+    legs coming toward the viewer (foreshortened, widening toward the feet in non-skid socks). Nothing sideways.
+    Returns (RGBA at full size, hip y and hand points in design units)."""
+    spec = {k: (list(v) if isinstance(v, tuple) else v) for k, v in key}
+    img, _ = puppet.render(spec, "stand", expr, mouth, blink, look, height * K)
+    k = height * K / 1000.0                              # pixels per puppet unit (the sprite is built in pixels)
     cut = int((puppet.OY + 600) * k)                     # the lap: hands rest on it
     upper, lower = img[:cut], img[cut:int((puppet.OY + 1012) * k)]
     lh, lw = lower.shape[:2]
@@ -351,7 +394,8 @@ def _patient_in_bed(spec, t, expr="neutral", height=840, mouth=0, look=None):
     _alpha_rgba(out, upper, dx, 0)
     sh_x = _puppet_sh(spec)
     hands = [(dx + (puppet.OX + sx * (sh_x + 20)) * k, (puppet.OY + 560) * k) for sx in (-1, 1)]
-    return out, cut - over, hands
+    out.setflags(write=False)
+    return out, (cut - over) / K, tuple((hx_ / K, hy_ / K) for hx_, hy_ in hands)
 
 
 def _sweat(frame, x, y, t):
@@ -363,6 +407,7 @@ def _sweat(frame, x, y, t):
 
 
 # ================================================================== the bed, seen from its foot
+@lru_cache(maxsize=16)
 def _bed_back(x: int = BED_X):
     surf, ctx = _surface(W, H)
     ctx.rectangle(x - 300, BED_TOP - 330, 600, 360); paint(ctx, lin(0, BED_TOP - 330, 0, BED_TOP, [(0, hx("#e4e9ee")), (1, hx("#bfc8d0"))]), INK, 5)   # headboard
@@ -375,9 +420,10 @@ def _bed_back(x: int = BED_X):
     for sd in (-1, 1):                                                                                                                       # side rails, lowered
         poly(ctx, [(x + sd * 285, BED_TOP + 60), (x + sd * 300, BED_TOP + 40), (x + sd * 350, BED_NEAR - 80), (x + sd * 335, BED_NEAR - 60)])
         paint(ctx, hx("#c9d0d6"), INK, 3)
-    return _to_rgba(surf, W, H)
+    return Layer(_to_rgba(surf))
 
 
+@lru_cache(maxsize=16)
 def _bed_front(x: int = BED_X):
     surf, ctx = _surface(W, H)
     ctx.rectangle(x - 360, BED_NEAR, 720, 46); paint(ctx, hx("#dfe5ea"), INK, 4)                                                             # mattress edge
@@ -385,7 +431,7 @@ def _bed_front(x: int = BED_X):
     for lx in (x - 340, x + 320):
         ctx.rectangle(lx, BED_NEAR + 74, 22, 70); paint(ctx, hx("#9aa3ab"), INK, 3)
         ctx.arc(lx + 11, BED_NEAR + 150, 18, 0, 6.3); paint(ctx, hx("#2e2e32"), INK, 3)
-    return _to_rgba(surf, W, H)
+    return Layer(_to_rgba(surf))
 
 
 # ================================================================== what the nurse holds, and the close-up circle
@@ -642,29 +688,45 @@ def _closeup(kind, t, text, r=250):
     return _to_rgba(surf, s, s)
 
 
-def _label(frame, text):
+@lru_cache(maxsize=64)
+def _label_layer(text):
     surf, ctx = _surface(W, 120)
     _label_card(ctx, text, W / 2, 80)
-    _alpha_paste(frame, _to_rgba(surf, W, 120), 0, H - 150)
+    return Layer(_to_rgba(surf))
+
+
+def _label(frame, text):
+    _alpha_paste(frame, _label_layer(text), 0, H - 150)
+
+
+def _region(x0, y0, x1, y1):
+    """A see-through canvas covering only the design box (x0, y0)-(x1, y1); draw in screen positions."""
+    x0, y0 = math.floor(x0), math.floor(y0)
+    surf, ctx = _surface(max(1, math.ceil(x1) - x0), max(1, math.ceil(y1) - y0))
+    ctx.translate(-x0, -y0)
+    return surf, ctx, x0, y0
 
 
 # ================================================================== putting the picture together
 def render_board(name, t, opts):
     """The chart drawn full size, then shrunk to 86% on the left so Marsha has room on the right."""
-    surf = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H)
+    k = 0.86
+    fw, fh = res.WORLD_W, res.WORLD_H
+    surf = cairo.ImageSurface(cairo.FORMAT_RGB24, fw, fh)
     ctx = cairo.Context(surf)
+    ctx.scale(K, K)
     ctx.set_line_join(cairo.LINE_JOIN_ROUND); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     o = {"time": "day", "skin": "#8d5524", "text": ""}
     o.update(opts)
     DRAW[name](ctx, t, o)
     surf.flush()
-    a = np.ndarray((H, W, 4), np.uint8, surf.get_data(), strides=(surf.get_stride(), 4, 1))
+    a = np.ndarray((fh, fw, 4), np.uint8, surf.get_data(), strides=(surf.get_stride(), 4, 1))
     full = np.ascontiguousarray(a[..., [2, 1, 0]])
-    k = 0.86
-    small = cv2.resize(full, (int(W * k), int(H * k)), interpolation=cv2.INTER_AREA)
+    small = cv2.resize(full, (int(fw * k), int(fh * k)), interpolation=cv2.INTER_AREA)
     out = np.empty_like(full)
     out[:] = full[4, 4]
-    out[(H - small.shape[0]) // 2:(H - small.shape[0]) // 2 + small.shape[0], 30:30 + small.shape[1]] = small
+    y0, x0 = (fh - small.shape[0]) // 2, res.px(30, K)
+    out[y0:y0 + small.shape[0], x0:x0 + small.shape[1]] = small
     return out
 
 
@@ -675,7 +737,7 @@ def compose(name: str, t: float, opts: dict, bg: np.ndarray, nurse: dict) -> np.
     f = bg.copy()
     if name in BOARDS:                                   # chart on screen + Marsha beside it, full body
         f = render_board(name, t, opts)
-        img, an = puppet.render(nurse, "point", "neutral", 0, (t % 3.7) < 0.12, -0.6, 760, flip=True)
+        img, an = _person(nurse, "point", "neutral", 0, (t % 3.7) < 0.12, -0.6, 760, flip=True)
         _alpha_paste(f, img, 1700 - an["feet"][0], 1090 - an["feet"][1])
         return f
     set_id, pmode, pose, kind, label = SCENES[name]
@@ -684,43 +746,43 @@ def compose(name: str, t: float, opts: dict, bg: np.ndarray, nurse: dict) -> np.
     if pmode == "bed":
         _alpha_paste(f, _bed_back(), 0, 0)
         body, hip_y, hands = _patient_in_bed(patient_spec(seed, elder=opts.get("elder") or set_id in ELDER_SETS), t, expr)
-        ox = BED_X - body.shape[1] // 2
+        ox = BED_X - _dw(body) / 2
         oy = BED_TOP + 70 - hip_y                          # hips on the mattress, back against the raised head
         _alpha_paste(f, body, ox, oy)
         _alpha_paste(f, _bed_front(), 0, 0)
         if sweaty:                                         # beads on the forehead and temple
             _sweat(f, BED_X + 62, oy + int(0.075 * 840), t)
         hand_pt = (ox + hands[0][0], oy + hands[0][1])
-        target = hand_pt if name in ("glucose_check", "pulse_ox", "iv_push", "iv_pump", "bp_cuff") else (BED_X, oy + int(body.shape[0] * 0.32))
+        target = hand_pt if name in ("glucose_check", "pulse_ox", "iv_push", "iv_pump", "bp_cuff") else (BED_X, oy + _dh(body) * 0.32)
         nx = 470
     elif pmode == "floor":                               # resident sitting on the floor beside the bed, legs toward us
         _alpha_paste(f, _bed_back(), 0, 0)
         _alpha_paste(f, _bed_front(), 0, 0)
         body, hip_y, hands = _patient_in_bed(patient_spec(seed, elder=True), t, "worried", 980)
-        ox, oy = 700 - body.shape[1] // 2, 1075 - body.shape[0]
+        ox, oy = 700 - _dw(body) / 2, 1075 - _dh(body)
         _alpha_paste(f, body, ox, oy)
-        target = (640, oy + int(body.shape[0] * 0.3))
+        target = (640, oy + _dh(body) * 0.3)
         nx = 1500
     elif pmode == "walker":                              # older adult with a walker, nurse beside on the weak side
-        img, an = puppet.render(patient_spec(seed, elder=True), "stand", expr, 0, (t % 4.3) < 0.14, 1.0, 780)
+        img, an = _person(patient_spec(seed, elder=True), "stand", expr, 0, (t % 4.3) < 0.14, 1.0, 780)
         px = 760 + int(min(1.0, t / 6.0) * 120)
         _alpha_paste(f, img, px - an["feet"][0], 1050 - an["feet"][1])
-        surf, ctx = _surface(W, H)                       # the walker frame in front of them
+        surf, ctx, rx, ry = _region(px - 200, 610, px + 200, 1080)   # the walker frame in front of them
         for sd in (-1, 1):
             ctx.new_path(); ctx.move_to(px + sd * 150, 640); ctx.line_to(px + sd * 165, 1050); stroke(ctx, hx("#b8c0c8"), 12)
             ctx.new_path(); ctx.move_to(px + sd * 150, 640); ctx.line_to(px + sd * 150, 1050); stroke(ctx, INK, 2)
             ctx.arc(px + sd * 165, 1052, 16, 0, 6.3); paint(ctx, hx("#7d7d7d"), INK, 2)
         ctx.new_path(); ctx.move_to(px - 150, 640); ctx.line_to(px + 150, 640); stroke(ctx, hx("#b8c0c8"), 12)
         ctx.new_path(); ctx.move_to(px - 158, 820); ctx.line_to(px + 158, 820); stroke(ctx, hx("#b8c0c8"), 8)
-        _alpha_paste(f, _to_rgba(surf, W, H), 0, 0)
+        _alpha_paste(f, _to_rgba(surf), rx, ry)
         target = None
         nx = px + 330
     elif pmode in ("stand", "child"):
-        img, an = puppet.render(patient_spec(seed, pmode == "child", opts.get("elder") or set_id in ELDER_SETS), "stand", expr, 0, (t % 4.3) < 0.14, 1.0,
+        img, an = _person(patient_spec(seed, pmode == "child", opts.get("elder") or set_id in ELDER_SETS), "stand", expr, 0, (t % 4.3) < 0.14, 1.0,
                                  560 if pmode == "child" else 800)
         px = 700
         _alpha_paste(f, img, px - an["feet"][0], 1050 - an["feet"][1])
-        target = (px, 1050 - an["feet"][1] + img.shape[0] * 0.35)
+        target = (px, 1050 - an["feet"][1] + _dh(img) * 0.35)
         nx = 1250
     else:
         target, nx = None, 960
@@ -728,7 +790,7 @@ def compose(name: str, t: float, opts: dict, bg: np.ndarray, nurse: dict) -> np.
     held = HELD.get(name)
     if held and pmode != "none":
         pose = "point"                           # owner rule SHOW IT: the nurse holds the device out toward the patient
-    img, an = puppet.render(nurse, pose, "neutral", 0, (t % 3.3) < 0.12, (-0.5 if flip else 0.5) if pmode != "none" else 0.0, 820, flip=flip)
+    img, an = _person(nurse, pose, "neutral", 0, (t % 3.3) < 0.12, (-0.5 if flip else 0.5) if pmode != "none" else 0.0, 820, flip=flip)
     nxo, nyo = nx - an["feet"][0], 1060 - an["feet"][1]
     _alpha_paste(f, img, nxo, nyo)
     if held and pose == "point":
@@ -736,17 +798,18 @@ def compose(name: str, t: float, opts: dict, bg: np.ndarray, nurse: dict) -> np.
         sh_x = _puppet_sh(nurse)
         hx_, hy_ = (puppet.OX + sh_x + 244) * k, (puppet.OY + 196) * k
         if flip:
-            hx_ = img.shape[1] - hx_
+            hx_ = _dw(img) - hx_
         item = _held_item(held, text)
         _alpha_paste(f, item, nxo + hx_ - 80, nyo + hy_ - 80)
     if kind:
         cu = _closeup(kind, t, text)
         cx, cy = {"bed": (1380, 40), "none": (1340, 90), "floor": (60, 40)}.get(pmode, (60, 60))
         if target:
-            surf, ctx = _surface(W, H)
-            ctx.new_path(); ctx.move_to(cx + 250, cy + 250); ctx.line_to(*target); stroke(ctx, hx("#ffffff", 0.9), 6)
-            ctx.arc(target[0], target[1], 14, 0, 6.3); paint(ctx, hx("#ffffff", 0.9), TEAL, 4)
-            _alpha_paste(f, _to_rgba(surf, W, H), 0, 0)
+            a, b = (cx + 250, cy + 250), target
+            surf, ctx, rx, ry = _region(min(a[0], b[0]) - 24, min(a[1], b[1]) - 24, max(a[0], b[0]) + 24, max(a[1], b[1]) + 24)
+            ctx.new_path(); ctx.move_to(*a); ctx.line_to(*b); stroke(ctx, hx("#ffffff", 0.9), 6)
+            ctx.arc(b[0], b[1], 14, 0, 6.3); paint(ctx, hx("#ffffff", 0.9), TEAL, 4)
+            _alpha_paste(f, _to_rgba(surf), rx, ry)
         _alpha_paste(f, cu, cx, cy)
     _label(f, label)
     return f
@@ -768,5 +831,5 @@ def patient_in_scene(frame, spec, x: int, t: float, expr: str, mouth: int, look:
     """A patient who is part of a scene, sitting up in their bed at x (bed, patient, footboard), talking if mouth > 0."""
     _alpha_paste(frame, _bed_back(x), 0, 0)
     body, hip_y, _ = _patient_in_bed(spec, t, expr, 840, mouth, look)
-    _alpha_paste(frame, body, x - body.shape[1] // 2, BED_TOP + 70 - hip_y)
+    _alpha_paste(frame, body, x - _dw(body) / 2, BED_TOP + 70 - hip_y)
     _alpha_paste(frame, _bed_front(x), 0, 0)

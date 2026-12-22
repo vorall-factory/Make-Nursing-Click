@@ -21,24 +21,91 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from . import clinical, moments, puppet, sets, sound, voices
+from . import clinical, moments, puppet, res, sets, sound, voices
 from .story import NARRATOR, parse_clock
 from .lesson import BANNED_VOICES, CLASSES, MARSHA, STAND_IN_VOICE
 
 CLASS_NAMES = {k: v[0] for k, v in CLASSES.items()}
 
-W, H = 1920, 1080
+W, H = res.DESIGN_W, res.DESIGN_H     # every position below is in these design units (engine/res.py)
+UI = res.OUTPUT                        # cards, captions and bubbles are drawn at this scale (1440p)
 SR = voices.SR
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONTS = os.path.join(ROOT, "assets", "fonts")
 CHAR_H = 700
 BRAND_DEEP, BRAND_MINT, BRAND_CORAL = (11, 60, 73), (127, 224, 201), (255, 107, 91)
 GAP, NGAP = 0.28, 0.4
+MAX_ON_SCREEN = 5                   # people in one scene (everyone who speaks comes first)
+TEACH_TEXT_W = 1150                 # intro title width: ends well left of Marsha (she stands at 0.76 of the screen)
 YOUR_CALL = 4.0                     # seconds the viewer gets to make the call in a case
 
 
+@lru_cache(maxsize=128)
 def font(name: str, size: int):
-    return ImageFont.truetype(os.path.join(FONTS, name), size)
+    """A font of `size` design pixels, drawn at full 1440p size (measure it through a Pen)."""
+    return ImageFont.truetype(os.path.join(FONTS, name), max(1, round(size * UI)))
+
+
+def _sc(v):
+    """Design units -> UI pixels, for numbers, points and boxes."""
+    if isinstance(v, (list, tuple)):
+        return type(v)(_sc(x) for x in v) if isinstance(v, tuple) else [_sc(x) for x in v]
+    return v * UI
+
+
+class Pen:
+    """ImageDraw that takes design units and draws at full 1440p size (owner rule: crystal clear on a big TV)."""
+
+    def __init__(self, img):
+        self.d = ImageDraw.Draw(img)
+
+    def textlength(self, text, font):
+        return self.d.textlength(text, font=font) / UI
+
+    def text(self, xy, text, font, fill, stroke_width=0, stroke_fill=None):
+        self.d.text(_sc(xy), text, font=font, fill=fill, stroke_width=round(stroke_width * UI), stroke_fill=stroke_fill)
+
+    def rounded_rectangle(self, box, radius, fill=None, outline=None, width=1):
+        self.d.rounded_rectangle(_sc(box), radius=radius * UI, fill=fill, outline=outline, width=round(width * UI))
+
+    def rectangle(self, box, fill=None, outline=None, width=1):
+        self.d.rectangle(_sc(box), fill=fill, outline=outline, width=round(width * UI))
+
+    def ellipse(self, box, fill=None, outline=None, width=1):
+        self.d.ellipse(_sc(box), fill=fill, outline=outline, width=round(width * UI))
+
+    def polygon(self, pts, fill=None, outline=None, width=1):
+        self.d.polygon(_sc(pts), fill=fill, outline=outline, width=round(width * UI))
+
+    def line(self, pts, fill=None, width=1):
+        self.d.line(_sc(pts), fill=fill, width=round(width * UI))
+
+    def arc(self, box, start, end, fill=None, width=1):
+        self.d.arc(_sc(box), start, end, fill=fill, width=round(width * UI))
+
+
+def canvas(w, h, mode="RGBA"):
+    """A transparent image of w x h design units at full 1440p size."""
+    return Image.new(mode, (max(1, round(w * UI)), max(1, round(h * UI))), (0, 0, 0, 0) if mode == "RGBA" else 0)
+
+
+_MEASURE = Pen(Image.new("RGB", (4, 4)))     # measuring text only
+
+
+def dims(img) -> tuple[float, float]:
+    """(width, height) of a card in design units."""
+    return img.shape[1] / UI, img.shape[0] / UI
+
+
+def scale_of(frame) -> float:
+    """Pixels per design unit of a frame (WORLD before the camera, UI after it)."""
+    return frame.shape[1] / W
+
+
+def person(spec, pose, expr, mouth, blink, look, height, k, flip=False):
+    """A character drawn at scale k; anchors in design units."""
+    img, an = puppet.render(spec, pose, expr, mouth, blink, look, height * k, flip=flip)
+    return img, {key: (v[0] / k, v[1] / k) for key, v in an.items()}
 
 
 def hexrgb(h):
@@ -47,8 +114,15 @@ def hexrgb(h):
 
 
 def paste(frame, rgba, x, y):
+    """Alpha-paste an image drawn at the frame's own scale; x, y in design units."""
+    k = scale_of(frame)
+    paste_px(frame, rgba, x * k, y * k)
+
+
+def paste_px(frame, rgba, x, y):
+    """Alpha-paste at pixel position x, y."""
     h, w = rgba.shape[:2]
-    x, y = int(x), int(y)
+    x, y = int(round(x)), int(round(y))
     x0, y0, x1, y1 = max(x, 0), max(y, 0), min(x + w, frame.shape[1]), min(y + h, frame.shape[0])
     if x0 >= x1 or y0 >= y1:
         return
@@ -89,16 +163,17 @@ def bubble(text: str, shown: int, style: str, name: str, color: str, tail_dx: in
     words = text.split()
     size = 36 if len(words) < 30 else 31
     f = font("Inter-Bold.otf", size)
-    d0 = ImageDraw.Draw(Image.new("RGB", (4, 4)))
+    d0 = _MEASURE
     lines = wrap(text, f, 640, d0)
     tw = int(max(d0.textlength(l, font=f) for l in lines))
     lh = int(size * 1.28)
     pad = 34 if style != "shout" else 70
     bw, bh = tw + 2 * pad, len(lines) * lh + 2 * pad - (8 if style != "shout" else -30)
     tail = 70
-    img = Image.new("RGBA", (bw + 40, bh + tail + 60), (0, 0, 0, 0))
+    total_h = bh + tail + 60
+    img = canvas(bw + 40, total_h)
     ty0 = pad - 6 + (24 if style == "shout" else 0)
-    d = ImageDraw.Draw(img)
+    d = Pen(img)
     ox, oy = 20, 46
     fill = (255, 255, 255, 250) if style != "thought" else (245, 248, 255, 245)
     edge = (20, 20, 24, 255)
@@ -149,19 +224,28 @@ def bubble(text: str, shown: int, style: str, name: str, color: str, tail_dx: in
     arr = np.asarray(img)
     if not tail_up:
         return arr, tip
-    return arr[::-1].copy(), (tip[0], img.height - tip[1])
+    return arr[::-1].copy(), (tip[0], total_h - tip[1])
 
 
 @lru_cache(maxsize=64)
-def big_card(text: str, sub: str = "", color: str = "#14A3A3", size: int = 120):
-    f = font("Inter-ExtraBold.otf", int(size * 0.8))
-    fs = font("Inter-ExtraBold.otf", 40)
-    d0 = ImageDraw.Draw(Image.new("RGB", (4, 4)))
-    lines = wrap(text.upper(), f, 1600, d0)
-    w = int(max([d0.textlength(l, font=f) for l in lines] + [d0.textlength(sub.upper(), font=fs) if sub else 0])) + 120
+def big_card(text: str, sub: str = "", color: str = "#14A3A3", size: int = 120, maxw: int = 1600):
+    """Big title card. Everything stays within maxw design units: the title wraps (and gets smaller past 3 lines),
+    the colored line under it gets smaller until it fits."""
+    d0 = _MEASURE
+    while True:
+        f = font("Inter-ExtraBold.otf", int(size * 0.8))
+        lines = wrap(text.upper(), f, maxw - 120, d0)
+        if len(lines) <= 3 or size <= 60:
+            break
+        size -= 6
+    ss = 40
+    while sub and ss > 22 and d0.textlength(sub.upper(), font=font("Inter-ExtraBold.otf", ss)) > maxw - 168:
+        ss -= 2
+    fs = font("Inter-ExtraBold.otf", ss)
+    w = int(max([d0.textlength(l, font=f) for l in lines] + [d0.textlength(sub.upper(), font=fs) + 48 if sub else 0])) + 120
     h = len(lines) * int(size * 1.05) + (80 if sub else 0) + 60
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
+    img = canvas(w, h)
+    d = Pen(img)
     y = 20
     for l in lines:
         lw = d.textlength(l, font=f)
@@ -170,17 +254,17 @@ def big_card(text: str, sub: str = "", color: str = "#14A3A3", size: int = 120):
     if sub:
         sw = d.textlength(sub.upper(), font=fs)
         d.rounded_rectangle(((w - sw) / 2 - 24, y + 4, (w + sw) / 2 + 24, y + 64), radius=12, fill=hexrgb(color) + (255,))
-        d.text(((w - sw) / 2, y + 10), sub.upper(), font=fs, fill=(255, 255, 255, 255))
+        d.text(((w - sw) / 2, y + 10 + (40 - ss) / 2), sub.upper(), font=fs, fill=(255, 255, 255, 255))
     return np.asarray(img)
 
 
 @lru_cache(maxsize=64)
 def lower_third(title: str, sub: str):
     f, fs = font("Inter-ExtraBold.otf", 40), font("Inter-Bold.otf", 26)
-    d0 = ImageDraw.Draw(Image.new("RGB", (4, 4)))
+    d0 = _MEASURE
     w = int(max(d0.textlength(title.upper(), font=f), d0.textlength(sub.upper(), font=fs))) + 80
-    img = Image.new("RGBA", (w, 120), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
+    img = canvas(w, 120)
+    d = Pen(img)
     d.rectangle((0, 0, w, 120), fill=(12, 16, 30, 215))
     d.rectangle((0, 0, 12, 120), fill=BRAND_CORAL + (255,))
     d.text((34, 14), title.upper(), font=f, fill=(255, 255, 255, 255))
@@ -191,8 +275,8 @@ def lower_third(title: str, sub: str):
 @lru_cache(maxsize=4)
 def show_bug():
     f = font("Inter-ExtraBold.otf", 26)
-    img = Image.new("RGBA", (520, 60), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
+    img = canvas(520, 60)
+    d = Pen(img)
     d.rectangle((0, 8, 8, 52), fill=BRAND_CORAL + (230,))
     d.text((20, 14), "MAKE NURSING CLICK", font=f, fill=(255, 255, 255, 210),
            stroke_width=3, stroke_fill=(0, 0, 0, 160))
@@ -262,8 +346,8 @@ def quiz_card(stem: str, options: tuple, answer: tuple, label: str, sata: bool, 
     green with a check and the others fade. Owner rule: the WHOLE question and every option always show - a long
     question gets smaller letters (never cut off), leaving the bottom free for the pause note."""
     Wp, Hp = QUIZ_W, QUIZ_H
-    img = Image.new("RGBA", (Wp, Hp), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
+    img = canvas(Wp, Hp)
+    d = Pen(img)
     d.rounded_rectangle((14, 14, Wp, Hp), radius=34, fill=(0, 0, 0, 90))
     d.rounded_rectangle((0, 0, Wp - 14, Hp - 14), radius=34, fill=BRAND_DEEP + (244,), outline=BRAND_MINT + (255,), width=4)
     size = 30                                               # the heading fits beside the countdown ring
@@ -326,11 +410,11 @@ def quiz_card(stem: str, options: tuple, answer: tuple, label: str, sata: bool, 
 def subtitle(text: str, shown: int, width: int = 1500):
     """Narrator subtitle bar (used where the narrator teaches: 'how it's tested', the rationale)."""
     f = font("Inter-Bold.otf", 40)
-    d0 = ImageDraw.Draw(Image.new("RGB", (4, 4)))
+    d0 = _MEASURE
     lines = wrap(text, f, width - 80, d0)[:3]
     h = 40 + 54 * len(lines)
-    img = Image.new("RGBA", (width, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
+    img = canvas(width, h)
+    d = Pen(img)
     d.rounded_rectangle((0, 0, width - 1, h - 1), radius=22, fill=(6, 30, 38, 225))
     d.rectangle((0, 18, 8, h - 18), fill=BRAND_CORAL + (255,))
     k = 0
@@ -349,6 +433,8 @@ class Episode:
         self.s, self.b, self.fps = script, bible, fps
         self.chars = {c["id"]: c for c in list(bible["characters"]) + list(script.get("guests") or [])}
         self.sets = {st["id"]: st for st in bible["sets"]}
+        self._quiz_bgs: dict = {}
+        self._blurred: dict = {}
         self.hospital = bible.get("hospital", {}).get("name", "")
         self.events: list[dict] = []        # lines and cards in time order
         self.scenes: list[dict] = []        # visual blocks with start/end
@@ -517,7 +603,7 @@ class Episode:
         st = self.sets.get(sc.get("set")) or next(iter(self.sets.values()))
         hm = parse_clock(sc.get("clock")) or (10, 0)
         time = "night" if hm[0] >= 21 or hm[0] < 6 else ("evening" if hm[0] >= 18 else "day")
-        b = self._block("scene", st["id"], time, [c for c in sc.get("characters", []) if c in self.chars],
+        b = self._block("scene", st["id"], time, self._cast(sc),
                         clock=sc.get("clock"), title=st.get("name", ""), card_text=sc.get("card", ""),
                         ambience=st.get("ambience", "hospital"), live=True)
         self.audio_parts.append((self.t, sound.sfx("whoosh", i), 0.4))
@@ -528,9 +614,6 @@ class Episode:
                 continue
             if ln.get("who") not in self.chars:
                 ln = dict(ln, who=NARRATOR)
-            if ln["who"] != NARRATOR and ln["who"] not in b["chars"] and len(b["chars"]) < 4:
-                b["chars"].append(ln["who"])
-                state[ln["who"]] = ("neutral", "stand")
             if ln["who"] != NARRATOR:
                 state[ln["who"]] = (ln.get("expr", "neutral"), ln.get("pose", "stand"))
             ev = self._line(ln, b)
@@ -542,6 +625,16 @@ class Episode:
                 self.t += YOUR_CALL
         self.t += 0.6
         self._close(b)
+
+    def _cast(self, sc: dict) -> list[str]:
+        """Who is on screen. Owner rule: everyone who speaks in the scene is there (no bubble without its person);
+        people who only stand around fill the spots left, up to MAX_ON_SCREEN."""
+        listed = [c for c in sc.get("characters", []) if c in self.chars]
+        speakers = list(dict.fromkeys(ln.get("who") for ln in sc.get("lines", [])
+                                      if ln.get("who") in self.chars and str(ln.get("text", "")).strip()))
+        cast = [c for c in listed if c in speakers] + [c for c in speakers if c not in listed]
+        cast = cast[:MAX_ON_SCREEN] + [c for c in listed if c not in cast][:max(0, MAX_ON_SCREEN - len(cast))]
+        return sorted(cast, key=lambda c: (listed + speakers).index(c))      # the writer's left-to-right order
 
     def _question(self, q: dict, k: int, j: int, cls: str | None, set_id: str | None = None):
         """Exam question - owner rule: Nurse Marsha is shown beside the card; the narrator's voice reads the question,
@@ -592,7 +685,7 @@ class Episode:
     # -- video
     def _bg(self, set_id, time, hour=None, minute=None, no_bed=False):
         if set_id is None or set_id not in self.sets:
-            return np.full((H, W, 3), (14, 16, 28), np.uint8), None
+            return np.full((res.WORLD_H, res.WORLD_W, 3), (14, 16, 28), np.uint8), None
         st = self.sets[set_id]
         spec = dict(st["spec"], time=time)
         if no_bed:                                 # a patient is in the scene's own bed: draw only that one
@@ -645,17 +738,28 @@ class Episode:
 
     def _positions(self, chars, kind, block_kind=""):
         n = len(chars)
-        xs = {1: [0.5], 2: [0.33, 0.67], 3: [0.22, 0.5, 0.78], 4: [0.16, 0.39, 0.61, 0.84]}.get(n, [])
+        xs = {1: [0.5], 2: [0.33, 0.67], 3: [0.22, 0.5, 0.78], 4: [0.16, 0.39, 0.61, 0.84],
+              5: [0.11, 0.305, 0.5, 0.695, 0.89]}.get(n, [])
         if block_kind == "teach" and n == 1:
             xs = [0.76]                               # Marsha stands to the right of the title card, never under it
         feet = 1060 if kind != "car" else 1240
         return {c: (int(W * x), feet) for c, x in zip(chars, xs)}
 
+    @staticmethod
+    def _camera(world: np.ndarray, z: float, tx: float, ty: float) -> np.ndarray:
+        """The full-size world picture -> the 1440p output frame. The camera is the design-unit move
+        screen = z * point + (tx, ty); drawn from the bigger world picture it is always a shrink
+        (owner rule: never stretched - res.HEADROOM covers the biggest zoom in the show)."""
+        a = z * res.OUTPUT / scale_of(world)
+        M = np.float32([[a, 0, res.OUTPUT * tx], [0, a, res.OUTPUT * ty]])
+        return cv2.warpAffine(world, M, (res.OUT_W, res.OUT_H), flags=cv2.INTER_AREA if a < 0.999 else cv2.INTER_LINEAR,
+                              borderMode=cv2.BORDER_REPLICATE)
+
     def render(self, out_mp4: str, wav: str, seconds: float | None = None):
         dur = min(self.total, seconds) if seconds else self.total
-        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{res.OUT_W}x{res.OUT_H}",
                "-r", str(self.fps), "-i", "-", "-i", wav, "-t", f"{dur:.2f}",
-               "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+               "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p",   # owner rule: max quality
                "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
                "-movflags", "+faststart", out_mp4]
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
@@ -715,16 +819,19 @@ class Episode:
         z0, cx, cy = cr.uniform(1.0, 1.1), W / 2 + cr.uniform(-110, 110), H / 2 + cr.uniform(-60, 60)
         z = z0 + (0.05 if cr.random() < 0.7 else -0.04) * min(1.0, lt / 6.0)
         z = max(1.0, z)
-        M = np.float32([[z, 0, cx - cx * z], [0, z, cy - cy * z]])
-        f = cv2.warpAffine(f, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        f = self._camera(f, z, cx - cx * z, cy - cy * z)
         if b["kind"] == "scene":
             paste(f, show_bug(), 30, 26)
         return f
 
     def _quiz_frame(self, t: float, b: dict, ln: dict | None) -> np.ndarray:
-        bg, _ = self._bg(b["set"], "day")
-        f = cv2.GaussianBlur(bg, (0, 0), 8)
-        vignette_dim(f, 0.25)
+        if b["set"] not in self._quiz_bgs:                 # the blurred room behind the card, made once per room
+            bg, _ = self._bg(b["set"], "day")
+            out = cv2.resize(bg, (res.OUT_W, res.OUT_H), interpolation=cv2.INTER_AREA)
+            out = cv2.GaussianBlur(out, (0, 0), 8 * UI)
+            vignette_dim(out, 0.25)
+            self._quiz_bgs[b["set"]] = out
+        f = self._quiz_bgs[b["set"]].copy()
         q = b["q"]
         cd_start, reveal = b.get("cd_start", b["end"]), b.get("reveal", b["end"])
         total = int(round(reveal - cd_start)) or 8
@@ -732,16 +839,17 @@ class Episode:
         card = quiz_card(q["stem"], tuple(q["options"]), tuple(q["answer"]), b.get("label", "Exam question"),
                          q.get("type") == "sata", t >= reveal, left, total)
         slide = max(0.0, 1 - (t - b["start"]) / 0.4)
-        paste(f, card, 60 - slide * 300, (H - card.shape[0]) // 2 - 40)
+        card_w, card_h = dims(card)
+        paste(f, card, 60 - slide * 300, (H - card_h) // 2 - 40)
         if MARSHA in self.chars:               # owner rule: Marsha is shown beside every exam question (narrator's voice)
             pose = "point" if t < cd_start else ("clipboard" if t < reveal else "stand")
             expr = "neutral" if t < reveal else "happy"
-            img, an = puppet.render(self.chars[MARSHA]["spec"], pose, expr, 0, ((t % 3.3) < 0.12), -0.6, 860, flip=True)
+            img, an = person(self.chars[MARSHA]["spec"], pose, expr, 0, ((t % 3.3) < 0.12), -0.6, 860, UI, flip=True)
             paste(f, img, 1610 - an["feet"][0], 1100 - an["feet"][1])
         if cd_start <= t < reveal:
             c = subtitle("Pause the video if you need more time", 99, 760)
-            cy = (H - card.shape[0]) // 2 - 40                        # inside the card's empty bottom, under the options
-            paste(f, c, 60 + 36, cy + card.shape[0] - c.shape[0] - 30)
+            cy = (H - card_h) // 2 - 40                                # inside the card's empty bottom, under the options
+            paste(f, c, 60 + 36, cy + card_h - dims(c)[1] - 30)
         if ln and t >= reveal and t <= ln["end"] + 0.6:     # the 'why' as subtitles
             self._subtitle(f, ln, t, y=H - 230, width=1240, x=60)
         return f
@@ -797,7 +905,7 @@ class Episode:
                 blink = ((t + idx * 1.3) % 3.7) < 0.13
                 tx = pos.get(speaker, (W / 2, 0))[0] if speaker and speaker != c and speaker in pos else W / 2
                 look = max(-1.0, min(1.0, (tx - x) / 500))
-                img, an = puppet.render(self.chars[c]["spec"], pose, expr, mouth, blink, look, CHAR_H)
+                img, an = person(self.chars[c]["spec"], pose, expr, mouth, blink, look, CHAR_H, scale_of(f))
                 bob = math.sin(t * (7 if talking else 1.6) + idx) * (5 if talking else 2.5)
                 enter = max(0.0, 1 - lt / 0.35) if lt < 0.35 else 0
                 someone_else = speaker and speaker != NARRATOR and speaker != c and speaker in pos
@@ -810,9 +918,13 @@ class Episode:
                 paste(f, img, x - an["feet"][0] + (enter * (-300 if x < W / 2 else 300)), feet - an["feet"][1] + bob)
                 if talking or (speaker == c):
                     cam_target = (x, feet - CHAR_H * 0.85)
-        elif kind in ("bumper", "casecard", "end"):
-            f = cv2.GaussianBlur(f, (0, 0), 9)
-            vignette_dim(f, 0.5)
+        elif kind in ("bumper", "casecard", "end"):            # the blurred room behind a card, made once per room
+            key = (b["set"], b["time"], b.get("hour"), b.get("minute"))
+            if key not in self._blurred:
+                blur = cv2.GaussianBlur(f, (0, 0), 9 * scale_of(f))
+                vignette_dim(blur, 0.5)
+                self._blurred[key] = blur
+            f = self._blurred[key].copy()
         if fg is not None and live:
             paste(f, fg, 0, 0)
         # camera: slow drift, push in on big moments
@@ -823,11 +935,8 @@ class Episode:
             z += 0.12 * k
             cx += (cam_target[0] - cx) * 0.5 * k
             cy += (cam_target[1] - cy) * 0.3 * k
-        if z > 1.001:
-            M = np.float32([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]])
-            f = cv2.warpAffine(f, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        else:
-            M = np.float32([[1, 0, 0], [0, 1, 0]])
+        M = np.float32([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]])   # the camera in design units (bubbles, faces)
+        f = self._camera(f, z, M[0, 2], M[1, 2])                           # world -> 1440p, always a shrink
         # overlays
         if kind == "scene":
             paste(f, show_bug(), 30, 26)
@@ -836,17 +945,18 @@ class Episode:
                 clock_txt = f"{(hh % 12) or 12}:{b.get('minute', 0):02d} {'AM' if hh < 12 else 'PM'} · "
                 lt3 = lower_third(b.get("title", ""), clock_txt + {"night": "Night", "evening": "Evening"}.get(b["time"], "Day") +
                                   (" · " + self.hospital if self.sets[b["set"]]["spec"].get("kind") == "hospital" else ""))
-                paste(f, lt3, 0 if lt > 0.3 else -lt3.shape[1] * (1 - lt / 0.3), 860)
+                paste(f, lt3, 0 if lt > 0.3 else -dims(lt3)[0] * (1 - lt / 0.3), 860)
             if b.get("card_text") and 0.2 < lt < 2.6:
                 c = big_card(b["card_text"], "", size=110)
-                paste(f, c, (W - c.shape[1]) / 2, (H - c.shape[0]) / 2 - 80)
+                cw, ch = dims(c)
+                paste(f, c, (W - cw) / 2, (H - ch) / 2 - 80)
         if kind == "bumper":
-            c = big_card("Make Nursing Click", "study nursing without the pain", size=150)
+            c = big_card("Make Nursing Click", "study nursing without the pain", size=150, maxw=1260)   # left of Marsha
             if "marsha" in self.chars:
-                img, an = puppet.render(self.chars["marsha"]["spec"], "wave" if lt < 2.4 else "stand", "happy", 0,
-                                        ((t % 3.1) < 0.12), -0.5, 840)
+                img, an = person(self.chars["marsha"]["spec"], "wave" if lt < 2.4 else "stand", "happy", 0,
+                                 ((t % 3.1) < 0.12), -0.5, 840, UI)
                 paste(f, img, 1500 - an["feet"][0], 1110 - an["feet"][1])
-            paste(f, c, 80, (H - c.shape[0]) / 2 - 40 + max(0, 1 - lt / 0.5) * 60)
+            paste(f, c, 80, (H - dims(c)[1]) / 2 - 40 + max(0, 1 - lt / 0.5) * 60)
         if "card" in b and kind not in ("scene", "bumper"):
             title, sub = b["card"]
             show = kind in ("casecard", "end") or lt < {"teach": 2.55}.get(kind, 2.0)   # title clears before the first word
@@ -854,10 +964,15 @@ class Episode:
                 if kind == "casecard":
                     sub = " · ".join(x for x in (b.get("sub"), sub) if x)
                     c = big_card(title, sub, size=150)
+                elif kind == "teach":                  # owner rule: the title stays left of Marsha, never over her
+                    c = big_card(title, sub, size=100, maxw=TEACH_TEXT_W)
                 else:
-                    c = big_card(title, sub, size=120 if kind != "teach" else 100)
-                y = (H - c.shape[0]) / 2 - (190 if kind == "teach" else 0)
-                paste(f, c, (W - c.shape[1]) / 2, y)
+                    c = big_card(title, sub, size=120)
+                cw, ch = dims(c)
+                if kind == "teach":
+                    paste(f, c, max(30, (TEACH_TEXT_W - cw) / 2 + 30), (H - ch) / 2 - 120)
+                else:
+                    paste(f, c, (W - cw) / 2, (H - ch) / 2)
             if kind == "end":
                 note = subtitle("Lessons are made with AI tools for study purposes only. Always follow your program and facility policies.", 999, 1300)
                 paste(f, note, (W - 1300) // 2, H - 170)
@@ -865,7 +980,7 @@ class Episode:
             a0, a1 = ln["your_call"]
             left = max(1, int(math.ceil(a1 - t)))
             c = big_card("Your call", f"{left}", color="#FF6B5B", size=120)
-            paste(f, c, (W - c.shape[1]) / 2, 120)
+            paste(f, c, (W - dims(c)[0]) / 2, 120)
         # dialogue / narration
         if ln and t <= ln["end"] + 0.6:
             shown = sum(1 for _, s, _ in ln["words"] if s <= t + 0.05)
@@ -888,20 +1003,29 @@ class Episode:
                 my = M[1, 1] * (head_top + CHAR_H * 0.05) + M[1, 2]
                 img, tip = bubble(text, shown, ln.get("style", "say"), _tag(c["name"]), c.get("color", "#b3202b"),
                                   0, False)
-                bx = min(max(mx - tip[0], 20), W - img.shape[1] - 20)
+                iw, ih = dims(img)
+                bx = min(max(mx - tip[0], 20), W - iw - 20)
+                if abs(bx + tip[0] - mx) > 4:              # pushed in from the edge: the tail still points at the speaker
+                    img, tip = bubble(text, shown, ln.get("style", "say"), _tag(c["name"]), c.get("color", "#b3202b"),
+                                      int(mx - bx - iw / 2), False)
                 by = max(my - tip[1] - 30, 70)
                 if ln["who"] in self._bedded(b):       # patient in bed: bubble beside the head, tail pointing at the mouth
-                    right = mx + 120 + img.shape[1] < W - 20
+                    right = mx + 120 + iw < W - 20
                     img, tip = bubble(text, shown, ln.get("style", "say"), _tag(c["name"]), c.get("color", "#b3202b"),
-                                      int((-1 if right else 1) * (img.shape[1] / 2 - 70)), False)
+                                      int((-1 if right else 1) * (iw / 2 - 70)), False)
+                    iw, ih = dims(img)
                     tx, ty = mx + (70 if right else -70), clinical.BED_TOP + 70 - int((puppet.OY + 600) * 0.84) + 250
                     bx, by = tx - tip[0], max(10, ty - tip[1])
-                bx, by = self._clear_faces(b, pos, M, bx, by, img.shape[1], img.shape[0], mx)
+                bx, by = self._clear_faces(b, pos, M, bx, by, iw, ih, mx)
                 paste(f, img, bx, by)
         return f
 
 
 # ------------------------------------------------------------------ thumbnail
+def _px_font(name: str, size: int):
+    return ImageFont.truetype(os.path.join(FONTS, name), size)
+
+
 def thumbnail(script: dict, bible: dict, out_jpg: str):
     """Brand thumbnail: a case's hospital room behind, Nurse Marsha big on the right, 2-4 punchy words, an
     NCLEX-style tag, the MNC badge."""
@@ -915,9 +1039,10 @@ def thumbnail(script: dict, bible: dict, out_jpg: str):
     arr[:, :760] = (arr[:, :760] * (1 - grad) + np.array(BRAND_DEEP) * grad).astype(np.uint8)
     if "marsha" in chars:
         a, an = puppet.render(chars["marsha"]["spec"], "point", "happy", 1, False, -0.6, 1180, flip=True)
-        paste(arr, a, 1010 - an["feet"][0], 720 + 470 - an["feet"][1])
+        paste_px(arr, a, 1010 - an["feet"][0], 720 + 470 - an["feet"][1])
     im = Image.fromarray(arr)
-    d = ImageDraw.Draw(im)
+    d = ImageDraw.Draw(im)                                       # the thumbnail is laid out in its own 1280x720 pixels
+    font = _px_font
     text = str((script.get("youtube") or {}).get("thumb_text") or script["title"]).upper()
     f = font("Inter-ExtraBold.otf", 104)
     lines = wrap(text, f, 680, d)[:3]
@@ -945,11 +1070,11 @@ def short(mp4: str, start: float, length: float, title: str, out: str) -> str:
         return x.replace("\\", "\\\\").replace(":", "\\:").replace("'", "’").replace("%", "\\%")
     fint = os.path.join(FONTS, "Inter-ExtraBold.otf")
     vf = ("[0:v]split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:2,eq=brightness=-0.2[bg];"
-          "[b]scale=-2:1080,crop=1080:1080:(iw-1080)/2*0.15:0[fg];[bg][fg]overlay=0:420,"
+          "[b]scale=-2:1080:flags=lanczos,crop=1080:1080:(iw-1080)/2*0.15:0[fg];[bg][fg]overlay=0:420,"
           f"drawtext=fontfile='{fint}':text='{esc(title.upper()[:34])}':fontsize=70:fontcolor=white:borderw=6:bordercolor=0x0B3C49:x=(w-tw)/2:y=220,"
           f"drawtext=fontfile='{fint}':text='FULL LESSON ON THE CHANNEL':fontsize=44:fontcolor=white:box=1:boxcolor=0xFF6B5B@1:boxborderw=18:x=(w-tw)/2:y=1600[v]")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{max(0, start):.2f}", "-t", f"{length:.2f}", "-i", mp4,
-                    "-filter_complex", vf, "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+                    "-filter_complex", vf, "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
                     "-c:a", "aac", "-b:a", "160k", "-af", f"afade=t=in:d=0.4,afade=t=out:st={length - 1.0:.2f}:d=1.0",
                     "-movflags", "+faststart", out], check=True)
     return out

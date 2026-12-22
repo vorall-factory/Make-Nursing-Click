@@ -7,7 +7,7 @@ code, moves (drips fall, monitors trace, cars drive, rain falls), follows the st
 (night sky and lit windows on a graveyard shift, daylight in the morning) and comes with its own sound.
 
 The writer picks one per line with "moment": "<name>" (see MOMENTS). If it forgets, pick_moment() finds
-one from the words of the narration. render(name, t, opts) -> 1920x1080 RGB frame, t = seconds into it.
+one from the words of the narration. render(name, t, opts) -> RGB frame at WORLD size (engine/res.py), t = seconds into it.
 opts: time (day|evening|night), hour, minute, skin, scrubs, text (for phone_text), seed.
 """
 from __future__ import annotations
@@ -19,6 +19,7 @@ import re
 import cairocffi as cairo
 import numpy as np
 
+from . import res
 from .puppet import ellipse, hx, lin, paint, poly, smooth, stroke
 
 W, H = 1920, 1080
@@ -780,15 +781,16 @@ def render(name: str, t: float, opts: dict | None = None) -> np.ndarray:
     """One full-screen frame of the moment, t seconds into it."""
     o = {"time": "day", "hour": 14, "minute": 0, "skin": "#8d5524", "scrubs": "#4a8fd6", "text": "", "seed": 0}
     o.update({k: v for k, v in (opts or {}).items() if v is not None})
-    surf = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H)
+    surf = cairo.ImageSurface(cairo.FORMAT_RGB24, res.WORLD_W, res.WORLD_H)   # owner rule: drawn sharp at full size
     ctx = cairo.Context(surf)
+    ctx.scale(res.WORLD, res.WORLD)
     ctx.set_line_join(cairo.LINE_JOIN_ROUND); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     DRAW.get(name, _m_hospital_outside)(ctx, t, o)
     g = cairo.RadialGradient(W / 2, H / 2, 380, W / 2, H / 2, 1250)                        # soft vignette
     g.add_color_stop_rgba(0, 0, 0, 0, 0); g.add_color_stop_rgba(1, 0.02, 0.02, 0.06, 0.35)
     ctx.rectangle(0, 0, W, H); ctx.set_source(g); ctx.fill()
     surf.flush()
-    a = np.ndarray((H, W, 4), np.uint8, surf.get_data(), strides=(surf.get_stride(), 4, 1))
+    a = np.ndarray((res.WORLD_H, res.WORLD_W, 4), np.uint8, surf.get_data(), strides=(surf.get_stride(), 4, 1))
     return np.ascontiguousarray(a[..., [2, 1, 0]])
 
 
@@ -1162,8 +1164,9 @@ def render_custom(spec: dict, t: float, opts: dict | None = None) -> np.ndarray:
     """A picture the bot designed itself (spec from clean_spec), drawn in the show's style."""
     o = {"time": "day", "hour": 14, "minute": 0, "skin": "#8d5524", "scrubs": "#4a8fd6", "text": "", "seed": 0}
     o.update({k: v for k, v in (opts or {}).items() if v is not None})
-    surf = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H)
+    surf = cairo.ImageSurface(cairo.FORMAT_RGB24, res.WORLD_W, res.WORLD_H)   # owner rule: drawn sharp at full size
     ctx = cairo.Context(surf)
+    ctx.scale(res.WORLD, res.WORLD)
     ctx.set_line_join(cairo.LINE_JOIN_ROUND); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     _bg_custom(ctx, spec.get("background", "plain"), t, o)
     for p in sorted(spec.get("parts", []), key=lambda p: p["y"]):      # far things first
@@ -1178,7 +1181,7 @@ def render_custom(spec: dict, t: float, opts: dict | None = None) -> np.ndarray:
     g.add_color_stop_rgba(0, 0, 0, 0, 0); g.add_color_stop_rgba(1, 0.02, 0.02, 0.06, 0.35)
     ctx.rectangle(0, 0, W, H); ctx.set_source(g); ctx.fill()
     surf.flush()
-    a = np.ndarray((H, W, 4), np.uint8, surf.get_data(), strides=(surf.get_stride(), 4, 1))
+    a = np.ndarray((res.WORLD_H, res.WORLD_W, 4), np.uint8, surf.get_data(), strides=(surf.get_stride(), 4, 1))
     return np.ascontiguousarray(a[..., [2, 1, 0]])
 
 

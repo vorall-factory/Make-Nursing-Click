@@ -10,7 +10,7 @@ floor:  tile | wood | carpet | concrete | marble
 time:   day | night | evening
 light:  fluorescent | warm | dim | neon | sunset | candle
 back/left/right items and front pieces come from PROPS below.
-render(spec) -> RGB numpy array (1920x1080), cached per spec.
+render(spec) -> RGB numpy array at WORLD size (engine/res.py; laid out in 1920x1080 design units), cached per spec.
 """
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from functools import lru_cache
 import cairocffi as cairo
 import numpy as np
 
+from . import res
 from .puppet import ellipse, hx, lin, paint, poly, sh, smooth, stroke
 
 W, H = 1920, 1080
@@ -557,8 +558,9 @@ def _lighting(ctx, spec):
 
 
 def _draw(spec, hospital_name):
-    surf = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H)
+    surf = cairo.ImageSurface(cairo.FORMAT_RGB24, res.WORLD_W, res.WORLD_H)   # owner rule: drawn sharp at full size
     ctx = cairo.Context(surf)
+    ctx.scale(res.WORLD, res.WORLD)
     rnd = random.Random(spec.get("id", "set"))
     kind = spec.get("kind", "room")
     if kind in ("street", "beach", "park"):
@@ -580,7 +582,7 @@ def _draw(spec, hospital_name):
                 side_prop(ctx, name, side, spec, rnd)
     _lighting(ctx, spec)
     surf.flush()
-    a = np.ndarray((H, W, 4), np.uint8, surf.get_data(), strides=(surf.get_stride(), 4, 1))
+    a = np.ndarray((res.WORLD_H, res.WORLD_W, 4), np.uint8, surf.get_data(), strides=(surf.get_stride(), 4, 1))
     return np.ascontiguousarray(a[..., [2, 1, 0]])
 
 
@@ -589,11 +591,12 @@ def _draw_front(spec):
     name = spec.get("front", "none")
     if name in (None, "none") or spec.get("kind") in ("street", "beach", "park", "car"):
         return None
-    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, res.WORLD_W, res.WORLD_H)
     ctx = cairo.Context(surf)
+    ctx.scale(res.WORLD, res.WORLD)
     front_prop(ctx, name, spec, random.Random(spec.get("id", "set")))
     surf.flush()
-    a = np.ndarray((H, W, 4), np.uint8, surf.get_data(), strides=(surf.get_stride(), 4, 1)).copy()
+    a = np.ndarray((res.WORLD_H, res.WORLD_W, 4), np.uint8, surf.get_data(), strides=(surf.get_stride(), 4, 1)).copy()
     alpha = a[..., 3:4].astype(np.float32)
     rgb = np.where(alpha > 0, a[..., [2, 1, 0]].astype(np.float32) * 255.0 / np.maximum(alpha, 1), 0)
     return np.dstack([np.clip(rgb, 0, 255).astype(np.uint8), a[..., 3]])
