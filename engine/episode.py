@@ -241,40 +241,67 @@ def vignette_dim(frame, amount):
         frame[:] = (frame.astype(np.uint16) * int(256 * (1 - amount)) >> 8).astype(np.uint8)
 
 
+QUIZ_W, QUIZ_H = 1240, 900
+QUIZ_NOTE_ROOM = 130          # the card's bottom stays free for the "Pause the video" note
+
+
+def _quiz_layout(d, stem: str, options: tuple, sata: bool, scale: float):
+    """Fonts and wrapped lines at one text size, and where the options end (bottom y)."""
+    fq, fo = font("Inter-Bold.otf", round(44 * scale)), font("Inter-Bold.otf", round(36 * scale))
+    q_step, o_step = round(56 * scale), round(46 * scale)
+    stem_lines = wrap(stem, fq, QUIZ_W - 330, d)
+    opt_lines = [wrap(o, fo, QUIZ_W - 250, d) for o in options]
+    y = (150 if sata else 100) + q_step * len(stem_lines) + 22
+    y += sum(round(34 * scale) + o_step * len(ls) + 16 for ls in opt_lines)
+    return fq, fo, q_step, o_step, stem_lines, opt_lines, y
+
+
 @lru_cache(maxsize=512)
 def quiz_card(stem: str, options: tuple, answer: tuple, label: str, sata: bool, reveal: bool, seconds_left: int, total: int):
     """The exam question panel: stem, four options (A-D), countdown ring; after the reveal the right answers turn
-    green with a check and the others fade."""
-    Wp, Hp = 1240, 900
+    green with a check and the others fade. Owner rule: the WHOLE question and every option always show - a long
+    question gets smaller letters (never cut off), leaving the bottom free for the pause note."""
+    Wp, Hp = QUIZ_W, QUIZ_H
     img = Image.new("RGBA", (Wp, Hp), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     d.rounded_rectangle((14, 14, Wp, Hp), radius=34, fill=(0, 0, 0, 90))
     d.rounded_rectangle((0, 0, Wp - 14, Hp - 14), radius=34, fill=BRAND_DEEP + (244,), outline=BRAND_MINT + (255,), width=4)
-    fl, fq, fo, fb = font("Inter-ExtraBold.otf", 30), font("Inter-Bold.otf", 44), font("Inter-Bold.otf", 36), font("Inter-ExtraBold.otf", 40)
-    d.text((48, 36), label.upper(), font=fl, fill=BRAND_MINT + (255,))
+    size = 30                                               # the heading fits beside the countdown ring
+    while size > 20 and d.textlength(label.upper(), font=font("Inter-ExtraBold.otf", size)) > Wp - 330:
+        size -= 1
+    fl = font("Inter-ExtraBold.otf", size)
+    d.text((48, 36 + (30 - size) // 2), label.upper(), font=fl, fill=BRAND_MINT + (255,))
     if sata:
-        tw = d.textlength("SELECT ALL THAT APPLY", font=fl)
+        fs = font("Inter-ExtraBold.otf", 30)
+        tw = d.textlength("SELECT ALL THAT APPLY", font=fs)
         d.rounded_rectangle((48, 84, 48 + tw + 32, 130), radius=10, fill=BRAND_CORAL + (255,))
-        d.text((64, 90), "SELECT ALL THAT APPLY", font=fl, fill=(255, 255, 255, 255))
+        d.text((64, 90), "SELECT ALL THAT APPLY", font=fs, fill=(255, 255, 255, 255))
+    scale = 1.0
+    while True:
+        fq, fo, q_step, o_step, stem_lines, opt_lines, bottom = _quiz_layout(d, stem, options, sata, scale)
+        if bottom <= Hp - 14 - QUIZ_NOTE_ROOM or scale <= 0.55:
+            break
+        scale -= 0.03
     y = 150 if sata else 100
-    for ln in wrap(stem, fq, Wp - 330, d)[:5]:
+    for ln in stem_lines:
         d.text((48, y), ln, font=fq, fill=(255, 255, 255, 255))
-        y += 56
+        y += q_step
     y += 22
-    for i, opt in enumerate(options):
+    for i, lines in enumerate(opt_lines):
         right = reveal and i in answer
         dim = reveal and i not in answer
-        lines = wrap(opt, fo, Wp - 250, d)[:2]
-        h = 34 + 46 * len(lines)
+        h = round(34 * scale) + o_step * len(lines)
         box = (48, y, Wp - 62, y + h)
         fill = (39, 174, 96, 255) if right else ((255, 255, 255, 40) if dim else (255, 255, 255, 30))
         d.rounded_rectangle(box, radius=18, fill=fill, outline=(255, 255, 255, 90 if not right else 255), width=3)
-        d.ellipse((70, y + h / 2 - 28, 126, y + h / 2 + 28), fill=(255, 255, 255, 255 if not dim else 120))
+        r = min(28, h / 2 - 6)
+        d.ellipse((98 - r, y + h / 2 - r, 98 + r, y + h / 2 + r), fill=(255, 255, 255, 255 if not dim else 120))
+        fl_ = font("Inter-ExtraBold.otf", round(40 * r / 28))
         letter = "ABCD"[i]
-        lw = d.textlength(letter, font=fb)
-        d.text((98 - lw / 2, y + h / 2 - 25), letter, font=fb, fill=BRAND_DEEP + (255 if not dim else 120,))
+        lw = d.textlength(letter, font=fl_)
+        d.text((98 - lw / 2, y + h / 2 - 25 * r / 28), letter, font=fl_, fill=BRAND_DEEP + (255 if not dim else 120,))
         for k, l in enumerate(lines):
-            d.text((150, y + 17 + k * 46), l, font=fo, fill=(255, 255, 255, 255 if not dim else 110))
+            d.text((150, y + round(17 * scale) + k * o_step), l, font=fo, fill=(255, 255, 255, 255 if not dim else 110))
         if right:
             cx, cy = Wp - 110, y + h / 2
             d.line([(cx - 18, cy), (cx - 4, cy + 14), (cx + 22, cy - 16)], fill=(255, 255, 255, 255), width=8)
