@@ -23,7 +23,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from . import clinical, moments, puppet, sets, sound, voices
 from .story import NARRATOR, parse_clock
-from .lesson import BANNED_VOICES, CLASSES, STAND_IN_VOICE
+from .lesson import BANNED_VOICES, CLASSES, MARSHA, STAND_IN_VOICE
 
 CLASS_NAMES = {k: v[0] for k, v in CLASSES.items()}
 
@@ -452,7 +452,7 @@ class Episode:
                 self._scene(sc, i)
                 for j, q in enumerate(qs):
                     if q.get("after_scene", 0) == i or (i == len(case["scenes"]) - 1 and q.get("after_scene", 0) > i):
-                        self._question(q, k, j, case.get("class"), sc.get("set"), case.get("nurse"))
+                        self._question(q, k, j, case.get("class"), sc.get("set"))
         # 4. recap
         b = self._block("teach", teach, "day", host, card=("Marsha's key points" if s.get("website") else "Think like a nurse", ""),
                         live=True, ambience="quiet")
@@ -516,18 +516,18 @@ class Episode:
         self.t += 0.6
         self._close(b)
 
-    def _question(self, q: dict, k: int, j: int, cls: str | None, set_id: str | None = None, nurse: str | None = None):
-        """Exam question: the narrator reads it, a countdown runs (pause if you need more time), the answer lights
-        up and the narrator explains why."""
+    def _question(self, q: dict, k: int, j: int, cls: str | None, set_id: str | None = None):
+        """Exam question - owner rule: Nurse Marsha hosts it. She stands beside the card, reads the question, a countdown
+        runs (pause if you need more time), the answer lights up and she explains why."""
         letters = "ABCD"
-        b = self._block("quiz", set_id if set_id in self.sets else next(iter(self.sets)), "day", q=q, nurse=nurse,
+        b = self._block("quiz", set_id if set_id in self.sets else next(iter(self.sets)), "day", q=q,
                         label=f"How it could show up on an exam · {CLASS_NAMES.get(cls, '')}".rstrip(" ·"))
         self.audio_parts.append((self.t, sound.sfx("elevator_ding", 2), 0.35))
         self.t += 1.0
         sata = q.get("type") == "sata"
         read = (q["stem"] + (" Select all that apply." if sata and "select all" not in q["stem"].lower() else "") + " " +
                 " ".join(f"{letters[i]}: {o}." for i, o in enumerate(q["options"])))
-        self._line({"who": NARRATOR, "text": read, "no_moment": True, "quiz": True}, b)
+        self._line({"who": MARSHA, "text": read, "no_moment": True, "quiz": True}, b)
         b["cd_start"] = self.t
         cd = 10 if sata else 8
         for sec in range(cd):
@@ -537,7 +537,7 @@ class Episode:
         self.audio_parts.append((self.t, sound.sfx("elevator_ding"), 0.55))
         self.t += 0.6
         ans = " and ".join(letters[a] for a in q["answer"])
-        self._line({"who": NARRATOR, "text": f"The answer is {ans}. {q.get('rationale', '')}", "no_moment": True, "quiz": True}, b)
+        self._line({"who": MARSHA, "text": f"The answer is {ans}. {q.get('rationale', '')}", "no_moment": True, "quiz": True}, b)
         self.t += 1.0
         self._close(b)
 
@@ -706,11 +706,13 @@ class Episode:
                          q.get("type") == "sata", t >= reveal, left, total)
         slide = max(0.0, 1 - (t - b["start"]) / 0.4)
         paste(f, card, 60 - slide * 300, (H - card.shape[0]) // 2 - 40)
-        who = b.get("nurse") if b.get("nurse") in self.chars else "marsha"
-        if who in self.chars:                  # the nurse from the case beside the question, in the same hospital room
+        if MARSHA in self.chars:               # owner rule: Marsha hosts every exam question, beside the card
             pose = "point" if t < cd_start else ("clipboard" if t < reveal else "stand")
-            expr = "worried" if t < reveal else "happy"
-            img, an = puppet.render(self.chars[who]["spec"], pose, expr, 0, ((t % 3.3) < 0.12), -0.6, 860, flip=True)
+            expr = "neutral" if t < reveal else "happy"
+            mouth = 0
+            if ln and ln.get("who") == MARSHA and ln["start"] <= t <= ln["end"]:
+                mouth = int(ln["mouth"][min(int((t - ln["start"]) * self.fps), len(ln["mouth"]) - 1)])
+            img, an = puppet.render(self.chars[MARSHA]["spec"], pose, expr, mouth, ((t % 3.3) < 0.12), -0.6, 860, flip=True)
             paste(f, img, 1610 - an["feet"][0], 1100 - an["feet"][1])
         if cd_start <= t < reveal:
             c = subtitle("Pause the video if you need more time", 99, 760)
