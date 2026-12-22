@@ -55,7 +55,13 @@ jobs:
           key: kokoro-82m-v2
       - name: Install
         run: |
-          sudo apt-get -o Acquire::Retries=5 update -qq && sudo apt-get -o Acquire::Retries=5 install -y -qq espeak-ng ffmpeg libcairo2 fonts-inter > /dev/null
+          # a slow Ubuntu server is dropped after 3 minutes and asked again (only the download is cut, never the install)
+          APT="-qq -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20"
+          for i in 1 2 3; do
+            sudo timeout 180 apt-get $APT update && sudo timeout 180 apt-get $APT install -y --download-only espeak-ng ffmpeg libcairo2 fonts-inter > /dev/null && break
+            echo "Ubuntu download was slow - trying again"; sleep 10
+          done
+          sudo NEEDRESTART_SUSPEND=1 DEBIAN_FRONTEND=noninteractive apt-get $APT install -y espeak-ng ffmpeg libcairo2 fonts-inter > /dev/null
           pip install -q "torch==2.9.1" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt -c constraints.txt || pip install -q -r requirements.txt
           pip uninstall -y -q spacy-curated-transformers curated-transformers curated-tokenizers || true
