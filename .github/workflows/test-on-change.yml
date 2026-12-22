@@ -1,11 +1,12 @@
 name: Test after every change
 
-# Every code change is tested right away with a short practice video (never uploaded),
-# so a mistake shows up here - not in the next real lesson run.
+# Every code change is tested right away with the whole pipeline on sample answers (tests/fake_run.py):
+# a mistake shows up here, not in the next real run. It uses NO Gemini quota and no logins, and uploads nothing,
+# so testing can never use up the real lessons' daily Gemini limit.
 on:
   push:
     branches: [main]
-    paths: ["engine/**", "config.yaml", "requirements.txt"]
+    paths: ["engine/**", "tests/**", "config.yaml", "requirements.txt"]
   workflow_dispatch:
 
 concurrency:
@@ -16,12 +17,6 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-      DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -44,5 +39,5 @@ jobs:
           pip install -q "torch<2.10" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
           pip uninstall -y -q spacy-curated-transformers curated-transformers curated-tokenizers || true
-      - name: Practice run (nothing is uploaded)
-        run: python -m engine.main --dry-run --seconds 30
+      - name: Whole pipeline on sample answers (no Gemini, nothing uploaded)
+        run: python tests/fake_run.py

@@ -388,13 +388,38 @@ Question shape: {{"after_scene": 0, "reflect": ["..."], "lead_in": "...", "type"
   "rationale": "2-3 plain sentences: why the answer is right, why the most tempting wrong option is wrong, how exams ask it"}}
 Return JSON: {{"scenes": [...], "questions": [...]}}"""
     out = _ask(prompt, model, 0.85, "scenes")
-    return _clean_case(out, dict(case, nurse=case.get("nurse")), pat)
+    written = _clean_case(out, dict(case, nurse=case.get("nurse")), pat)
+    if not written["scenes"]:                     # says what came back, so a new answer shape is easy to fix
+        sample = _unwrap(out)
+        first = (sample.get("scenes") or [{}])[0] if isinstance(sample.get("scenes"), list) else sample.get("scenes")
+        print(f"[lesson] case {k + 1} came back unreadable: keys {list(sample)[:8]}, first scene {str(first)[:300]}")
+    return written
+
+
+def _speaker(raw, ids: set) -> str:
+    """The speaker id from what Gemini wrote: an id ('priya'), a name ('Nurse Priya', 'Dr. Reyes') or 'Narrator'."""
+    w = str(raw or "").strip()
+    if w in ids or w == NARRATOR:
+        return w
+    low = re.sub(r"^(nurse|dr\.?|doctor)\s+", "", w.lower()).strip()
+    for c in CAST + [p for p in _GUESTS if p.get("id") in ids]:
+        names = {c["id"], c.get("name", "").lower(), *c.get("name", "").lower().replace("dr.", "").split()}
+        if low and (low in names or low.replace(" ", "_") == c["id"]):
+            return c["id"]
+    return NARRATOR
+
+
+_GUESTS: list[dict] = []          # the case's patient, so a line written as "Mrs. Alvarez" finds patient1
 
 
 def _clean_line(ln: dict, ids: set) -> dict | None:
-    if not isinstance(ln, dict) or not str(ln.get("text", "")).strip():
+    if not isinstance(ln, dict):
         return None
-    who = ln.get("who") if ln.get("who") in ids or ln.get("who") == NARRATOR else NARRATOR
+    ln = dict(ln, text=ln.get("text") or ln.get("line") or ln.get("dialogue") or "",
+              who=ln.get("who") or ln.get("speaker") or ln.get("character") or "")
+    if not str(ln["text"]).strip():
+        return None
+    who = _speaker(ln["who"], ids)
     out = {"who": who, "text": re.sub(r"\s+", " ", str(ln["text"])).strip(),
            "expr": ln.get("expr") if ln.get("expr") in puppet.EXPRS else "neutral",
            "pose": ln.get("pose") if ln.get("pose") in puppet.POSES else "stand", "style": "say"}
@@ -418,15 +443,26 @@ def _answer_index(a) -> int | None:
     return "ABCD".index(t) if len(t) == 1 and t in "ABCD" else None
 
 
+def _unwrap(out) -> dict:
+    """Gemini sometimes wraps the case ({"case": {...}}) - find the object that holds the scenes."""
+    if isinstance(out, dict) and "scenes" not in out:
+        for v in out.values():
+            if isinstance(v, dict) and "scenes" in v:
+                return v
+    return out if isinstance(out, dict) else {}
+
+
 def _clean_case(out: dict, case: dict, patient: dict | None = None) -> dict:
+    out = _unwrap(out)
     patient = patient or case.get("patient_char")
+    _GUESTS[:] = [patient] if patient else []
     ids = {c["id"] for c in CAST} | ({patient["id"]} if patient else set())
     set_ids = {s["id"] for s in _all_sets()}
     scenes = []
     for sc in out.get("scenes", []) if isinstance(out.get("scenes"), list) else []:
         if not isinstance(sc, dict):
             continue
-        lines = [x for x in (_clean_line(l, ids) for l in sc.get("lines", [])) if x]
+        lines = [x for x in (_clean_line(l, ids) for l in (sc.get("lines") or sc.get("dialogue") or [])) if x]
         if not lines:
             continue
         chars = [c for c in sc.get("characters", []) if c in ids][:3]
