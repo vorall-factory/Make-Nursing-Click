@@ -138,38 +138,6 @@ def ambience(kind: str, dur: float, seed: int = 0) -> np.ndarray:
                 for k in range(rng.integers(4, 12)):
                     place(out, click(0.6), t + k * rng.uniform(0.08, 0.2))
                 t += rng.uniform(4, 9)
-    elif kind in ("restaurant", "bar"):
-        out += murmur(dur, seed) * (0.9 if kind == "restaurant" else 1.2)
-        t = rng.uniform(1, 3)
-        while t < dur:
-            place(out, clink(seed + int(t * 10)) * 0.25, t)
-            t += rng.uniform(2, 6)
-        if kind == "bar":
-            beat = _lp(noise(0.12, seed), 120) * np.exp(-np.arange(int(0.12 * SR)) / SR * 30) * 0.4
-            t = 0.0
-            while t < dur:
-                place(out, beat.astype(np.float32), t); t += 0.5
-    elif kind == "apartment":
-        t = 0.0
-        while t < dur:                                        # clock tick
-            place(out, click(0.15), t); t += 1.0
-        out += (_lp(noise(dur, seed + 2), 500) * 0.008).astype(np.float32)
-    elif kind in ("street", "car"):
-        traffic = _lp(noise(dur, seed + 3), 400 if kind == "street" else 180)
-        lfo = 0.6 + 0.4 * np.sin(2 * np.pi * np.arange(n) / SR / 7.0)
-        out += (traffic * lfo * (0.05 if kind == "street" else 0.07)).astype(np.float32)
-        if kind == "street":
-            t = rng.uniform(6, 14)
-            while t < dur:
-                place(out, sfx("car_horn") * 0.25, t); t += rng.uniform(20, 40)
-    elif kind == "beach":
-        w = noise(dur, seed + 4)
-        waves = _bp(w, 150, 2500) * (0.5 + 0.5 * np.sin(2 * np.pi * np.arange(n) / SR / 6.5)) ** 2
-        out += (waves * 0.06).astype(np.float32)
-        out += birds(dur, seed) * 0.15
-    elif kind == "park":
-        out += (_bp(noise(dur, seed + 5), 300, 2000) * 0.01).astype(np.float32)
-        out += birds(dur, seed)
     if RECORDINGS.get(kind):
         out += _recording(kind, n, seed)
     return out
@@ -241,15 +209,10 @@ def _sfx(name: str, seed: int = 0) -> np.ndarray:
         n = int(0.5 * SR)
         thud = _lp(noise(0.5, seed), 150) * np.exp(-np.arange(n) / SR * 12)
         return (thud * 0.6 + np.pad(click(2), (0, n - len(click()))) ).astype(np.float32)
-    if name == "slam":
-        n = int(0.7 * SR)
-        return (_lp(noise(0.7, seed), 250) * np.exp(-np.arange(n) / SR * 8) * 1.1).astype(np.float32)
     if name == "phone_ring":
         seg = np.concatenate([tone(480, 0.04, 0.12) + tone(620, 0.04, 0.12) for _ in range(20)])
         ring = np.concatenate([seg, np.zeros(int(0.2 * SR), np.float32), seg])
         return ring.astype(np.float32)
-    if name == "text_ping":
-        return np.concatenate([tone(1318, 0.09, 0.2, "bell"), tone(1760, 0.25, 0.2, "bell")])
     if name in ("footsteps", "heels"):
         return steps(2.2, seed, heels=(name == "heels"))
     if name == "monitor_alarm":
@@ -264,38 +227,17 @@ def _sfx(name: str, seed: int = 0) -> np.ndarray:
         return out
     if name == "overhead_page":
         return np.concatenate([tone(784, 0.4, 0.15, "bell"), tone(622, 0.7, 0.15, "bell")])
-    if name == "slap":
-        n = int(0.2 * SR)
-        return (_hp(noise(0.2, seed), 800) * np.exp(-np.arange(n) / SR * 40) * 0.6).astype(np.float32)
     if name in ("gasp", "crowd_gasp"):
         n = int(0.6 * SR)
         g = _bp(noise(0.6, seed), 500, 3000) * np.sin(np.linspace(0, np.pi, n)) * 0.12
         if name == "crowd_gasp":
             g = g * 2 + murmur(0.6, seed) * 3
         return g.astype(np.float32)
-    if name == "dramatic_sting":
-        d = 2.6
-        t = np.arange(int(d * SR)) / SR
-        chord = sum(np.sin(2 * np.pi * f * t) + 0.4 * np.sin(4 * np.pi * f * t) for f in (73.4, 110.0, 146.8, 174.6))
-        env = np.minimum(1, t * 20) * np.exp(-t * 1.1)
-        hit = _lp(noise(d, seed), 120) * np.exp(-t * 6) * 2
-        return ((chord * 0.06 + hit * 0.3) * env).astype(np.float32)
     if name == "whoosh":
         d = 0.7
         n = int(d * SR)
         w = _bp(noise(d, seed), 300, 4000) * np.sin(np.linspace(0, np.pi, n)) ** 2 * 0.12
         return w.astype(np.float32)
-    if name == "car_horn":
-        return (tone(400, 0.45, 0.12, "square") + tone(500, 0.45, 0.10, "square")).astype(np.float32)
-    if name == "rain":
-        return (_hp(noise(6, seed), 1200) * 0.03).astype(np.float32)
-    if name == "kiss":
-        n = int(0.12 * SR)
-        return (_bp(noise(0.12, seed), 600, 3000) * np.exp(-np.arange(n) / SR * 50) * 0.25).astype(np.float32)
-    if name == "glass_clink":
-        return clink(seed)
-    if name == "cash_register":
-        return np.concatenate([click(3), tone(2093, 0.5, 0.2, "bell")])
     if name == "heartbeat":
         out = np.zeros(int(3.2 * SR), np.float32)
         b = (_lp(noise(0.12, seed), 90) * np.exp(-np.arange(int(0.12 * SR)) / SR * 30) * 0.8).astype(np.float32)
@@ -326,17 +268,6 @@ def _sfx(name: str, seed: int = 0) -> np.ndarray:
         t = np.arange(int(d * SR)) / SR
         f = 750 + 250 * np.sin(2 * np.pi * 0.6 * t)
         return (np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.12 * np.minimum(1, t * 2)).astype(np.float32)
-    if name == "engine":
-        d = 3.0
-        t = np.arange(int(d * SR)) / SR
-        hum = np.sin(2 * np.pi * 42 * t) * 0.15 + np.sin(2 * np.pi * 84 * t) * 0.06
-        return (hum * np.minimum(1, t * 2) + _lp(noise(d, seed), 300) * 0.05).astype(np.float32)
-    if name == "train":
-        d = 3.0
-        out = (_lp(noise(d, seed), 500) * 0.12).astype(np.float32)
-        for k in range(8):
-            place(out, (_lp(noise(0.08, seed + k), 200) * 0.6).astype(np.float32), k * 0.36)
-        return out
     if name == "tick":
         out = np.zeros(int(3.0 * SR), np.float32)
         for k in range(12):
@@ -355,15 +286,10 @@ def _sfx(name: str, seed: int = 0) -> np.ndarray:
         for k in range(6):
             place(out, click(5), 0.1 + k * 0.09)
         return out
-    if name == "pour":
-        d = 1.8
-        return (_bp(noise(d, seed), 600, 2500) * 0.05 * np.sin(np.linspace(0, np.pi, int(d * SR)))).astype(np.float32)
     if name == "elevator_ding":
         return np.concatenate([tone(1175, 0.5, 0.18, "bell"), tone(988, 0.8, 0.15, "bell")])
     if name == "murmur":
         return murmur(3.0, seed) * 3
-    if name == "street":
-        return (murmur(3.0, seed) + _lp(noise(3.0, seed), 400) * 0.03).astype(np.float32)
     return np.zeros(1, np.float32)
 
 

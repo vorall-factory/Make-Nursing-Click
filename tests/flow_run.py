@@ -38,6 +38,10 @@ class YouTube:
     def add_to_playlist(self, vid, pl): LISTS[pl].append(vid)
     def remove_from_playlist(self, vid, pl): LISTS[pl] = [v for v in LISTS[pl] if v != vid]
     def status(self, vid): return VIDEOS[vid]
+    def channel(self): return {}
+    def video_at(self, when):
+        z = when.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return next(({"id": k, "title": v["title"]} for k, v in VIDEOS.items() if v["publishAt"] == z and "#shorts" not in v["title"]), None)
     def retire(self, vid): VIDEOS[vid].update(privacyStatus="private", publishAt=None)
 
 
@@ -179,7 +183,27 @@ for month in (1, 7):
                 ok |= watchdog.next_slot(late) == slot and main.next_slot({"schedule": {"timezone": "America/New_York", "slots": main.OWNER_SLOTS}}, set(), late) == slot
         assert ok, f"no watchdog check can still save {slot}"
 
-# 8. the topic list itself
+# 8. a run that died right after its upload is written down, never posted twice; someone else's video keeps its slot
+LITE_ONLY[0], NOW[0] = False, dt.datetime(2026, 12, 26, 0, 30, tzinfo=NY)
+assert go() == 0
+kept = state()
+last = kept["history"].pop()
+FILES["state.json"] = json.dumps(kept)
+n_videos = len(VIDEOS)
+assert go() == 0
+h = state()["history"]
+assert h[-2]["video_id"] == last["video_id"] and h[-2]["slot"] == last["slot"] and h[-1]["n"] == last["n"] + 1 and len(VIDEOS) == n_videos + 2
+VIDEOS["mine"] = {"title": "My own video", "publishAt": "2026-12-27T00:00:00Z", "privacyStatus": "private", "about": ""}
+assert go() == 0 and state()["history"][-1]["slot"] == "2026-12-27T05:00"
+FILES["state.json"] = json.dumps({"history": []})
+try:
+    go()
+    raise AssertionError("started again from lesson 1")
+except SystemExit as e:
+    assert "missing" in str(e)
+assert main.is_fatal("('invalid_grant: Token has been expired or revoked.')") and not main.is_fatal("Broken pipe")
+
+# 9. the topic list itself
 allt = [t for _, ts in curriculum.PROGRAM.values() for t in ts]
 assert len(allt) == len(set(allt)), "a topic is in the program twice"
 print("[flow] all good")

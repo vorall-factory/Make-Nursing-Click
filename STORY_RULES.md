@@ -40,7 +40,7 @@ changes, change the code named beside it and this page together. Do not copy rul
 - Close-ups show the case's own nurse and patient. Patients in bed sit up, in a gown and non-skid socks.
 - Devices and lab boards show only numbers that were said; anything not said shows as ---. (`clinical.py`)
 - Nobody who speaks is hidden behind the bed. Children are drawn smaller than adults.
-- Drama pictures from the older shows (romance, restaurants, cars) are never used here. (`moments.py`, NOT_FOR_STUDY)
+- Only hospital and study pictures and sounds exist in this bot. The story always serves the lesson: no romance or gossip.
 - 1440p, drawn at full size, never stretched. (`res.py`)
 - Everyone who speaks is on screen. Nursing words are said the way nurses say them ("add pie", "N-clex"). (`voices.py`)
 - Real sound recordings: put audio files in Drive, `Make Nursing Click / sounds / hospital` (or `office`, `quiet`).

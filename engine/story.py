@@ -45,25 +45,34 @@ def _as_dict(out, key: str | None = None) -> dict:
 def _ask(prompt: str, model: str, temperature: float = 1.0, key: str | None = None) -> dict:
     out = _as_dict(ask(prompt, model, temperature, light=True), key)
     if not out:
-        raise RuntimeError("Gemini did not answer (writers' room)")
+        raise RuntimeError("Gemini did not answer (picture designer)")
     return out
 
 
 def _fix_set(st: dict) -> dict:
-    st["name"] = str(st.get("name") or st.get("id") or "Hospital hallway").strip()
+    st["name"] = str(st.get("name") or st.get("id") or "Hospital hallway").strip()[:60]
     st.setdefault("ambience", "hospital")
-    if st["ambience"] not in ("hospital", "office", "apartment", "restaurant", "bar", "street", "park", "car", "quiet"):
+    if st["ambience"] not in ("hospital", "office", "quiet"):
         st["ambience"] = "hospital"
-    st["id"] = re.sub(r"[^a-z0-9_]", "", st.get("id") or st["name"].lower().replace(" ", "_"))[:30]
+    st["id"] = re.sub(r"[^a-z0-9_]", "", (st["id"] if isinstance(st.get("id"), str) and st["id"] else st["name"]).lower().replace(" ", "_"))[:30]
     sp = st.setdefault("spec", {})
     sp["id"] = st["id"]
     sp.pop("place_sign", None)
-    if sp.get("kind") not in ("hospital", "room", "street", "car", "park"):
+    if sp.get("kind") not in ("hospital", "room"):
         sp["kind"] = "room"
-    sp["back"] = [p for p in sp.get("back", []) if p in sets.BACK_PROPS][:4]
+    items = lambda v: [p for p in v if isinstance(p, str)] if isinstance(v, list) else []
+    base = sets.PALETTE[sp["kind"]]
+    for k in ("wall", "trim"):                              # only real colors and materials: this place is kept for good
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(sp.get(k))):
+            sp[k] = base[k]
+    sp["floor"] = sp["floor"] if sp.get("floor") in ("tile", "wood", "carpet") else base["floor"]
+    sp["light"] = sp["light"] if sp.get("light") in ("fluorescent", "warm") else "fluorescent"
+    sp["window"] = sp["window"] if sp.get("window") in ("city", "trees") else "trees"
+    sp["sign"] = str(sp.get("sign") or "")[:14]
+    sp["back"] = [p for p in items(sp.get("back")) if p in sets.BACK_PROPS][:4]
     for side in ("left", "right"):
-        sp[side] = [p for p in sp.get(side, []) if p in sets.SIDE_PROPS][:1]
-    if sp.get("front") not in sets.FRONT_PROPS:
+        sp[side] = [p for p in items(sp.get(side)) if p in sets.SIDE_PROPS][:1]
+    if not isinstance(sp.get("front"), str) or sp["front"] not in sets.FRONT_PROPS:
         sp["front"] = "none"
     return st
 
@@ -75,7 +84,7 @@ def _fix_set(st: dict) -> dict:
 _SAID_NIGHT = r"graveyard|overnight|night shift|middle of the night|nightshift|after midnight|3 ?a\.?m|dead of night|night nurse"
 _SAID_MORNING = r"next morning|this morning|in the morning|sunrise|dawn|breakfast|morning shift|day shift started|7 ?a\.?m"
 _SAID_AFTERNOON = r"this afternoon|in the afternoon|midday"
-_SAID_EVENING = r"this evening|in the evening|sunset|dinner date|after work"
+_SAID_EVENING = r"this evening|in the evening|sunset|after work"
 
 
 def parse_clock(v) -> tuple[int, int] | None:
@@ -188,7 +197,8 @@ Return JSON: {{"pictures": [{{"n": number, "slug": "short_snake_case_name", "bac
  "parts": [{{"type": "...", "x": 0.5, "y": 0.9, "size": 1, "color": "#hex or omit", "skin": "#hex or omit",
  "pose": "stand", "facing": "right", "motion": "none", "text": "", "angle": 0}}], "sound": "one sound or ''",
  "caption": "optional 1-4 word on-screen label or ''"}}]}}""", model, 0.6, light=True)
-        got = {p.get("n"): p for p in _as_dict(out, "pictures").get("pictures", []) if isinstance(p, dict)}
+        pics = _as_dict(out, "pictures").get("pictures")
+        got = {p["n"]: p for p in (pics if isinstance(pics, list) else []) if isinstance(p, dict) and isinstance(p.get("n"), int)}
         for i, (ln, sc) in enumerate(need):
             spec = moments.clean_spec(got.get(i))
             if not spec:

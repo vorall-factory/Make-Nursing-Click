@@ -53,6 +53,7 @@ AHEAD_H = 44                       # work up to 2 days ahead
 REVIEW_WAIT_H = 14                 # a lesson reviewed only by the lite model waits for the best one until this close to its slot
 WEBSITE_WAIT_UNTIL = 9             # the 3:23 AM website run may wait for that review; the 10:23 AM backup run never does
 REMAKE_MIN = 20                    # a scheduled video is only swapped if it is still this many minutes from going public
+RETRY_WITHIN_S = 85 * 60          # later than this a new try would be cut off by the 200-minute limit: the next run does it
 SOUND_FOLDERS = ("hospital", "office", "quiet")
 
 AI_NOTE = "Lessons are created with AI tools for study purposes only. Always follow your instructor, your facility's policy and current references."
@@ -95,14 +96,14 @@ def description(script: dict, cfg: dict) -> str:
     yt = script.get("youtube", {})
     classes = ", ".join(lesson.CLASSES[c][0] for c in script.get("classes", []) if c in lesson.CLASSES)
     cases = "\n".join(f"• Case {i + 1}: {c.get('title', '')}" for i, c in enumerate(script.get("cases", [])))
-    parts = [yt.get("description", "").strip(),
+    parts = [str(yt.get("description") or "").strip(),
              f"📚 Classes: {classes}" if classes else "",
              f"🎯 NCLEX focus: {script['client_need']}" if script.get("client_need") else "",
              f"🩺 In this lesson:\n{cases}" if cases else "",
              f"🧠 Think like a nurse: {script['think_like_a_nurse']}" if script.get("think_like_a_nurse") else "",
              "🎬 New lessons every day at 5 AM, 12 PM and 7 PM (New York time). Subscribe and study without the pain.",
              AI_NOTE, NCLEX_NOTE, NOT_ADVICE,
-             " ".join((yt.get("hashtags") or ["#MakeNursingClick", "#NursingSchool", "#NCLEX"])[:3])]
+             " ".join((yt["hashtags"] if isinstance(yt.get("hashtags"), list) and yt["hashtags"] else ["#MakeNursingClick", "#NursingSchool", "#NCLEX"])[:3])]
     return "\n\n".join(p for p in parts if p)[:4900]
 
 
@@ -173,6 +174,27 @@ def load_sounds(drive, folder: str) -> None:
                     print(f"[sound] {kind}: {f['name']} {'added' if sound.add_recording(kind, tmp.name) else 'could not be read'}")
     except Exception as e:
         print("[sound] recordings skipped:", e)
+
+
+FATAL = ("invalid_grant", "quotaExceeded", "uploadLimitExceeded", "youtubeSignupRequired", "Missing secret", "insufficientPermissions",
+         "insufficient authentication scopes", "accountSuspended", "channelClosed")
+
+
+def is_fatal(err) -> bool:
+    """Errors that trying again today can't fix (an expired login, a used-up YouTube limit)."""
+    return any(w.lower() in str(err).lower() for w in FATAL)
+
+
+def patiently(step, tries: int = 4):
+    """A small save that must not be lost: tried again for a few minutes when Google has a hiccup."""
+    for i in range(1, tries + 1):
+        try:
+            return step()
+        except Exception as e:
+            if i == tries or is_fatal(e):
+                raise
+            print(f"[safety] {str(e)[:150]} - trying again")
+            time.sleep(20 * i)
 
 
 def settle_reviews(script: dict, model: str, save) -> bool:
@@ -477,7 +499,12 @@ def run(args) -> int:
         lambda n, d: json.load(open(os.path.join(local, n))) if os.path.exists(os.path.join(local, n)) else d)
     write = (lambda n, o: drive.write_json(folder, n, o)) if drive else (
         lambda n, o: json.dump(o, open(os.path.join(local, n), "w"), indent=1, ensure_ascii=False))
+    plain_read, plain_write = read, write
+    read = lambda n, d: patiently(lambda: plain_read(n, d))
+    write = lambda n, o: patiently(lambda: plain_write(n, o))
     write_state = (lambda o: None) if args.dry_run else (lambda o: write("state.json", o))
+    if not args.dry_run:                         # a dead login shows up now, not after an hour of drawing
+        patiently(lambda: google_io.YouTube(YT_SECRET).channel())
     if args.remake:
         return remake(args, cfg, model, drive, folder, read, write, write_state, local)
     if args.website:
@@ -488,6 +515,9 @@ def run(args) -> int:
         state = {}
     state.setdefault("history", [])
     bible = read("bible.json", None)
+    if not state["history"] and isinstance(bible, dict) and bible.get("story_log") and not args.dry_run:
+        raise SystemExit("[engine] state.json is missing from Drive but lessons were already made - stopped, so nothing is "
+                         "posted twice. Restore state.json from the Drive trash.")
     if not isinstance(bible, dict) or not bible.get("characters"):
         bible = lesson.new_bible(cfg["show"])
         write("bible.json", bible)
@@ -501,6 +531,24 @@ def run(args) -> int:
     tz = ZoneInfo(cfg["schedule"]["timezone"])
     taken = {h["slot"] for h in state["history"] if h.get("slot")}
     slot = now + dt.timedelta(minutes=20) if args.publish_now else next_slot(cfg, taken, now)
+    while not args.publish_now and not args.dry_run and slot - now <= dt.timedelta(hours=AHEAD_H):
+        there = patiently(lambda: google_io.YouTube(YT_SECRET).video_at(slot))      # a video our notes don't know about?
+        if not there:
+            break
+        k = len(state["history"]) + 1
+        made = read(f"draft_lesson_{k}.json", None)
+        ours = isinstance(made, dict) and google_io.safe_meta({"title": (made.get("youtube") or {}).get("title") or made.get("title")})["title"] == there["title"]
+        if ours:                                 # uploaded, but the run died before writing it down: write it down now
+            print(f"[safety] lesson {k} is already on YouTube for {slot_key(slot.astimezone(tz))} - adding it to the records")
+            state["history"].append({"n": k, "slot": slot_key(slot.astimezone(tz)), "video_id": there["id"], "title": there["title"],
+                                     "topic": made.get("topic", ""), "curriculum_topic": made.get("curriculum_topic", ""),
+                                     "client_need": made.get("client_need", ""), "classes": made.get("classes", []),
+                                     "publish_at": slot.isoformat(), "made": now.isoformat()})
+            write_state(state)
+        else:
+            print(f"[safety] {slot_key(slot.astimezone(tz))} already has another video (\"{there['title']}\") - using the next slot")
+        taken.add(slot_key(slot.astimezone(tz)))
+        slot = next_slot(cfg, taken, now)
     n = len(state["history"]) + 1
     print(f"[engine] lesson {n} for {slot.astimezone(tz):%a %b %d %I:%M %p}")
     if not args.publish_now and not args.dry_run and slot - now > dt.timedelta(hours=AHEAD_H):
@@ -624,11 +672,19 @@ def main():
     real_upload = google_io.YouTube.upload
 
     def guarded_upload(self, *a, **k):
-        vid = real_upload(self, *a, **k)
+        for n in (1, 2, 3):                      # the video is already drawn: only the upload is tried again
+            try:
+                vid = real_upload(self, *a, **k)
+                break
+            except Exception as e:
+                if n == 3 or is_fatal(e):
+                    raise
+                print(f"[safety] upload stopped ({str(e)[:150]}) - trying the upload again")
+                time.sleep(60 * n)
         uploaded["main"] = True
         return vid
     google_io.YouTube.upload = guarded_upload
-    err = ""
+    err, began = "", time.time()
     for attempt in range(1, 4):
         try:
             raise SystemExit(run(args))
@@ -637,7 +693,7 @@ def main():
         except Exception:
             err = traceback.format_exc()
             print(err)
-            if uploaded["main"] or args.dry_run or attempt == 3:
+            if uploaded["main"] or args.dry_run or attempt == 3 or is_fatal(err) or time.time() - began > RETRY_WITHIN_S:
                 break
             print(f"[safety] attempt {attempt} crashed before upload - trying again"
                   + (" with a fresh script" if attempt == 2 else ""))
@@ -650,7 +706,8 @@ def main():
             if os.environ.get("DRIVE_REFRESH_TOKEN") and not args.dry_run:
                 what = "website study day" if args.website else "lesson"
                 google_io.send_email(cfg["alert_email"], f"{SHOW}: a {what} run FAILED",
-                                     f"<p>No {what} was made this run.</p><pre>{err[-3000:]}</pre>")
+                                     f"<p>No {what} was made this run.</p>" + ("<p><b>This needs you:</b> a Google login has expired or a YouTube limit is used up.</p>"
+                                                                                 if is_fatal(err) else "") + f"<pre>{err[-3000:]}</pre>")
         except Exception:
             pass
         raise SystemExit(1)

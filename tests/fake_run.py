@@ -100,7 +100,7 @@ shown = voices.caption_words([(w, 0, 1) for w in said.replace(",", "").split()],
 assert "mEq/L" in [w[0] for w in shown] and "mg/kg" in [w[0] for w in shown], shown
 from engine import moments
 assert moments.pick_moment("How many milliliters does Leo get?") != "oxygen" and moments.pick_moment("He is in septic shock.") != "code_blue"
-assert moments.pick_moment("The train of thought by the restaurant") is None and "heart" not in moments.NAMES
+assert moments.pick_moment("The train of thought by the restaurant") is None and not {"heart", "subway", "restaurant", "driving"} & set(moments.MOMENTS)
 assert clinical.has_labs("Her potassium is 3.0.") and not clinical.has_labs("Check her labs.")
 _e = episode.Episode.__new__(episode.Episode)
 for cast in (["jordan", "priya", "dr_reyes", "p"], ["p", "a", "b", "c"], ["a", "p", "b"], ["a", "b", "p", "c", "d"]):

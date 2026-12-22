@@ -5,10 +5,10 @@
      "window": "city", "sign": "5 EAST", "back": ["double_doors", "clock", "board"],
      "left": ["patient_doors"], "right": ["curtain"], "front": "station_counter"}
 
-kind:   hospital | room | street | beach | car | park
+kind:   hospital | room
 floor:  tile | wood | carpet | concrete | marble
 time:   day | night | evening
-light:  fluorescent | warm | dim | neon | sunset | candle
+light:  fluorescent | warm
 back/left/right items and front pieces come from PROPS below.
 render(spec) -> RGB numpy array at WORLD size (engine/res.py; laid out in 1920x1080 design units), cached per spec.
 """
@@ -31,11 +31,11 @@ BL, BR, BT, BB = 470, 1450, 190, 690     # back wall box
 INK = hx("#2b2320")
 
 BACK_PROPS = ["double_doors", "door", "clock", "board", "window", "tv", "shelves", "painting", "lockers",
-              "vending", "fridge", "kitchen", "bar_shelves", "bed", "desk", "couch", "elevator", "counter",
-              "plants", "coffee_machine", "bookcase", "cross", "family_photos", "ivpole", "monitor_cart",
-              "sign_board", "whiteboard", "window_big", "booth", "chairs_row"]
-SIDE_PROPS = ["patient_doors", "curtain", "windows", "doors", "art", "lockers_side", "shelves_side", "neon_sign"]
-FRONT_PROPS = ["station_counter", "table", "bar_counter", "desk_front", "kitchen_island", "sofa_back", "bed_front", "none"]
+              "vending", "fridge", "kitchen", "bed", "desk", "couch", "elevator", "counter",
+              "plants", "coffee_machine", "bookcase", "family_photos", "ivpole", "monitor_cart",
+              "sign_board", "whiteboard", "window_big", "chairs_row"]
+SIDE_PROPS = ["patient_doors", "curtain", "windows", "doors", "art", "lockers_side", "shelves_side"]
+FRONT_PROPS = ["station_counter", "table", "desk_front", "kitchen_island", "sofa_back", "bed_front", "none"]
 
 PALETTE = {
     "hospital": dict(wall="#d4e8e3", trim="#86b0a9", floor="tile"),
@@ -139,7 +139,7 @@ def window(ctx, x, w, h, y, time, view="city", rnd=None):
     ctx.rectangle(x - w / 2, y, w, h)
     paint(ctx, lin(0, y, 0, y + h, [(0, hx(sky[0])), (1, hx(sky[1]))]))
     ctx.save(); ctx.rectangle(x - w / 2, y, w, h); ctx.clip()
-    if view in ("city", "street"):
+    if view == "city":
         bx = x - w / 2 - 10
         while bx < x + w / 2:
             bw, bh = rnd.randint(30, 64), rnd.randint(int(h * 0.3), int(h * 0.85))
@@ -237,9 +237,6 @@ def back_prop(ctx, name, x, spec, rnd, hospital_name):
         for i, (dx, dy) in enumerate(((-90, 300), (0, 280), (80, 320), (-40, 400), (60, 410))):
             ctx.rectangle(x + dx - 30, dy, 60, 74); paint(ctx, hx("#fff"), hx("#5a3b22"), 5)
             ctx.rectangle(x + dx - 24, dy + 6, 48, 62); paint(ctx, hx(["#8fb3d9", "#f2b134", "#9dd3a8", "#e48a8a", "#c9a7e3"][i]))
-    elif name == "cross":
-        ctx.rectangle(x - 8, 260, 16, 110); paint(ctx, hx("#6b4428"), INK, 2)
-        ctx.rectangle(x - 40, 292, 80, 16); paint(ctx, hx("#6b4428"), INK, 2)
     elif name == "lockers":
         for i in range(5):
             xx = x - 150 + i * 60
@@ -273,17 +270,6 @@ def back_prop(ctx, name, x, spec, rnd, hospital_name):
         ctx.rectangle(x - 16, 490, 32, 30); paint(ctx, hx("#ffffff"))
         for i in range(3):
             ctx.rectangle(x + 50 + i * 14, 496, 10, 24); paint(ctx, hx(["#c0392b", "#f2b134", "#2f6fb3"][i]))
-    elif name == "bar_shelves":
-        ctx.rectangle(x - 300, 250, 600, 300); paint(ctx, hx("#2a1f1a"), INK, 3)
-        for k in range(3):
-            y = 340 + k * 90
-            ctx.rectangle(x - 290, y, 580, 8); paint(ctx, hx("#6b4428"))
-            for i in range(18):
-                bx = x - 280 + i * 32
-                c = hx(rnd.choice(["#b7d96b", "#e2b13c", "#a0522d", "#7fc3ff", "#e48a8a", "#f5f5f5"]), 0.9)
-                ctx.rectangle(bx, y - 60, 16, 60); paint(ctx, c)
-                ctx.rectangle(bx + 5, y - 74, 6, 16); paint(ctx, c)
-        ctx.rectangle(x - 300, 250, 600, 300); paint(ctx, lin(0, 250, 0, 550, [(0, hx("#ff4fa0", 0.0)), (1, hx("#ff4fa0", 0.12))]))
     elif name == "bed":
         ctx.rectangle(x - 170, 470, 20, 150); paint(ctx, hx("#9aa3ab"), INK, 2)
         ctx.rectangle(x - 160, 520, 330, 70); paint(ctx, hx("#ffffff"), INK, 3)
@@ -318,10 +304,6 @@ def back_prop(ctx, name, x, spec, rnd, hospital_name):
     elif name == "counter":
         ctx.rectangle(x - 260, 560, 520, 16); paint(ctx, hx("#f3efe6"), INK, 2)
         ctx.rectangle(x - 250, 576, 500, BB - 588); paint(ctx, hx("#4f6f8f"), INK, 3)
-    elif name == "booth":
-        ctx.rectangle(x - 200, 500, 400, 140); paint(ctx, hx("#8c2f39"), INK, 4)
-        ctx.rectangle(x - 180, 560, 360, 20); paint(ctx, hx("#6b4428"))
-        ellipse(ctx, x, 556, 30, 10); paint(ctx, hx("#ffe6a8", 0.8))
     elif name == "chairs_row":
         for i in range(4):
             xx = x - 180 + i * 120
@@ -375,11 +357,6 @@ def side_prop(ctx, name, side, spec, rnd):
         for k in range(4):
             a = side_quad(side, 0.3, 0.7, 360 + k * 80, 368 + k * 80)
             poly(ctx, a); paint(ctx, hx("#5b3a22"))
-    elif name == "neon_sign":
-        p = side_pt(side, 0.5, 320)
-        ctx.new_path(); ctx.arc(p[0], p[1], 46, 0, 6.3)
-        stroke(ctx, hx("#ff4fa0"), 8)
-        ctx.new_path(); ctx.arc(p[0], p[1], 46, 0, 6.3); stroke(ctx, hx("#ff4fa0", 0.25), 22)
 
 
 def front_prop(ctx, name, spec, rnd):
@@ -424,133 +401,13 @@ def front_prop(ctx, name, spec, rnd):
         poly(ctx, [(1320, 860), (W + 20, 830), (W + 20, H + 10), (1290, H + 10)]); paint(ctx, hx("#8fb3d9"), INK, 3)
 
 
-# ------------------------------------------------------------------ exteriors
-def sky(ctx, time, y1=700):
-    top, bot = {"night": ("#0b1233", "#2b3270"), "evening": ("#43307a", "#f6956b"), "sunset": ("#5a3a8a", "#ffb067")}.get(time, ("#5fb0ff", "#cfeaff"))
-    ctx.rectangle(0, 0, W, y1); paint(ctx, lin(0, 0, 0, y1, [(0, hx(top)), (1, hx(bot))]))
-    rnd = random.Random(5)
-    if time == "night":
-        for _ in range(120):
-            ctx.arc(rnd.uniform(0, W), rnd.uniform(0, y1 * 0.6), rnd.uniform(0.8, 2.2), 0, 6.3); paint(ctx, hx("#ffffff", rnd.uniform(0.4, 1)))
-        ctx.arc(1560, 150, 46, 0, 6.3); paint(ctx, hx("#fff4cf"))
-    else:
-        ctx.arc(1560, 160, 60, 0, 6.3); paint(ctx, hx("#fff3b0" if time == "day" else "#ffd27a"))
-        for cx, cy in ((400, 150), (900, 110), (1250, 220)):
-            for dx, r in ((-50, 40), (0, 56), (50, 42)):
-                ctx.arc(cx + dx, cy, r, 0, 6.3); paint(ctx, hx("#ffffff", 0.9 if time == "day" else 0.5))
-
-
-def building(ctx, x, w, h, ground, col, time, rnd, gingerbread=False):
-    ctx.rectangle(x, ground - h, w, h); paint(ctx, lin(x, 0, x + w, 0, [(0, hx(col)), (1, sh(hx(col), 0.85))]), INK, 3)
-    rows, cols = max(1, int((h - 60) / 90)), max(1, int(w / 80))
-    for r in range(rows):
-        for c in range(cols):
-            wx, wy = x + 20 + c * (w - 30) / cols, ground - h + 30 + r * 90
-            lit = time == "night" and rnd.random() < 0.6
-            ctx.rectangle(wx, wy, (w - 30) / cols - 20, 56)
-            paint(ctx, hx("#ffd77a" if lit else ("#1d2440" if time == "night" else "#a9d3f0")), INK, 2)
-            if gingerbread:
-                ctx.rectangle(wx - 6, wy - 8, (w - 30) / cols - 8, 8); paint(ctx, hx("#ffffff"), INK, 1)
-    if gingerbread:   # balcony railing + pointed roof
-        ctx.rectangle(x - 10, ground - h + 20, w + 20, 10); paint(ctx, hx("#ffffff"), INK, 2)
-        poly(ctx, [(x - 20, ground - h), (x + w / 2, ground - h - 70), (x + w + 20, ground - h)]); paint(ctx, hx("#b5452f"), INK, 3)
-        for k in range(int(w / 24)):
-            ctx.new_path(); ctx.move_to(x + k * 24, ground - h + 30); ctx.line_to(x + k * 24, ground - h + 70); stroke(ctx, hx("#ffffff"), 3)
-
-
-def palm(ctx, x, ground, h=420):
-    ctx.new_path(); ctx.move_to(x, ground); ctx.curve_to(x + 20, ground - h * 0.4, x - 10, ground - h * 0.7, x + 30, ground - h)
-    stroke(ctx, INK, 30); ctx.new_path(); ctx.move_to(x, ground); ctx.curve_to(x + 20, ground - h * 0.4, x - 10, ground - h * 0.7, x + 30, ground - h)
-    stroke(ctx, hx("#8a6440"), 22)
-    tx, ty = x + 30, ground - h
-    for a in range(8):
-        ang = -math.pi + a * math.pi / 7 + 0.1
-        ex, ey = tx + 170 * math.cos(ang), ty + 120 * math.sin(ang) + 60
-        smooth(ctx, [(tx, ty), ((tx + ex) / 2, (ty + ey) / 2 - 40), (ex, ey), ((tx + ex) / 2, (ty + ey) / 2 - 10)], t=0.8)
-        paint(ctx, hx("#3f9b5f" if a % 2 else "#2f7e4b"), INK, 2)
-
-
-def car_side(ctx, x, ground, col):
-    smooth(ctx, [(x - 200, ground - 30), (x - 190, ground - 90), (x - 90, ground - 100), (x - 40, ground - 160), (x + 100, ground - 160),
-                 (x + 150, ground - 100), (x + 210, ground - 90), (x + 215, ground - 30)], t=0.6)
-    paint(ctx, hx(col), INK, 4)
-    poly(ctx, [(x - 30, ground - 150), (x + 95, ground - 150), (x + 130, ground - 102), (x - 70, ground - 102)]); paint(ctx, hx("#a9d3f0"), INK, 3)
-    for wx in (x - 120, x + 130):
-        ctx.arc(wx, ground - 26, 34, 0, 6.3); paint(ctx, hx("#1d1d1f"), INK, 3)
-        ctx.arc(wx, ground - 26, 14, 0, 6.3); paint(ctx, hx("#b9c0c6"))
-
-
-def exterior(ctx, spec, rnd, hospital_name):
-    kind, time = spec["kind"], spec.get("time", "day")
-    if kind == "beach":
-        sky(ctx, time, 620)
-        ctx.rectangle(0, 520, W, 220); paint(ctx, lin(0, 520, 0, 740, [(0, hx("#1d7fb8" if time != "night" else "#0d2347")), (1, hx("#4fc3e8" if time != "night" else "#1a3d6e"))]))
-        ctx.new_path()
-        for k in range(6):
-            y = 560 + k * 30
-            ctx.move_to(0, y)
-            for i in range(1, 25):
-                ctx.line_to(i * 80, y + (8 if i % 2 else -4))
-        stroke(ctx, hx("#ffffff", 0.35), 3)
-        smooth(ctx, [(0, 700), (600, 680), (1300, 710), (W, 690), (W, H), (0, H)], t=0.6)
-        paint(ctx, lin(0, 690, 0, H, [(0, hx("#f0d9a0")), (1, hx("#e4c27e"))]))
-        palm(ctx, 220, 760, 520); palm(ctx, 1700, 740, 460)
-        return
-    ground = 760
-    sky(ctx, time, ground)
-    if kind in ("street", "park"):
-        if kind == "park":
-            for i in range(8):
-                ellipse(ctx, i * 260 + 60, ground - 120, 160, 140); paint(ctx, hx("#3f8f55" if time == "day" else "#1d3b2a"), INK, 3)
-            ctx.rectangle(0, ground - 40, W, H); paint(ctx, hx("#6fb36a" if time == "day" else "#2a4a2e"))
-            ctx.rectangle(0, ground + 90, W, 120); paint(ctx, hx("#d8c7a3"))
-            ctx.rectangle(1300, ground + 20, 300, 20); paint(ctx, hx("#8a5a36"), INK, 3)
-            ctx.rectangle(1300, ground - 30, 300, 14); paint(ctx, hx("#8a5a36"), INK, 3)
-        else:
-            cols = ["#9aa7b4", "#b5835a", "#7d8aa6", "#c9b38f", "#8c9ca8"]
-            x = -40
-            while x < W:
-                w = rnd.randint(220, 340)
-                h = rnd.randint(380, 640)
-                building(ctx, x, w, h, ground, rnd.choice(cols), time, rnd, gingerbread=False)
-                x += w + rnd.randint(0, 20)
-            ctx.rectangle(0, ground, W, 60); paint(ctx, hx("#bdb8ae"), INK, 2)
-            ctx.rectangle(0, ground + 60, W, H); paint(ctx, hx("#4a4d52" if kind == "street" else "#b39b74"))
-            if kind == "street":
-                for i in range(0, W, 220):
-                    ctx.rectangle(i, ground + 180, 120, 14); paint(ctx, hx("#f2e5a0"))
-                for x in (300, 1500):
-                    ctx.new_path(); ctx.move_to(x, ground); ctx.line_to(x, 320); stroke(ctx, hx("#2b2f36"), 10)
-                    ctx.new_path(); ctx.move_to(x, 330); ctx.line_to(x + 70, 320); stroke(ctx, hx("#2b2f36"), 8)
-                    if time == "night":
-                        ctx.arc(x + 70, 330, 90, 0, 6.3); paint(ctx, hx("#ffd77a", 0.18))
-                    ctx.arc(x + 70, 330, 14, 0, 6.3); paint(ctx, hx("#fff1c2"))
-                car_side(ctx, 1650, ground + 150, "#c0392b")
-            else:
-                palm(ctx, 120, ground + 10, 460)
-
-
-def car_interior(ctx, spec, rnd):
-    time = spec.get("time", "night")
-    sky(ctx, time, 520)
-    ex = dict(spec, kind="street")
-    ctx.save(); ctx.rectangle(260, 140, 1400, 420); ctx.clip()
-    ctx.translate(0, -180); exterior(ctx, ex, rnd, ""); ctx.restore()
-    ctx.rectangle(0, 0, W, H); ctx.rectangle(260, 140, 1400, 420); ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
-    ctx.set_source_rgba(*hx("#1e1e24")); ctx.fill(); ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
-    poly(ctx, [(0, 600), (W, 600), (W, H), (0, H)]); paint(ctx, hx("#2b2b33"))
-    smooth(ctx, [(0, 640), (700, 600), (1220, 600), (W, 640), (W, 720), (0, 720)], t=0.5); paint(ctx, hx("#3a3a44"), INK, 3)
-    ctx.new_path(); ctx.arc(560, 700, 120, math.pi, 2 * math.pi); stroke(ctx, hx("#111"), 24)
-
-
 # ------------------------------------------------------------------ public
 def _lighting(ctx, spec):
     light, time = spec.get("light", "fluorescent"), spec.get("time", "day")
-    tint = {"warm": (1, 0.8, 0.5, 0.10), "dim": (0.05, 0.05, 0.12, 0.30), "neon": (0.9, 0.2, 0.6, 0.12),
-            "sunset": (1, 0.5, 0.2, 0.14), "candle": (1, 0.6, 0.2, 0.18)}.get(light)
+    tint = {"warm": (1, 0.8, 0.5, 0.10), "dim": (0.05, 0.05, 0.12, 0.30)}.get(light)
     if tint:
         ctx.rectangle(0, 0, W, H); ctx.set_source_rgba(*tint); ctx.fill()
-    if time == "night" and spec.get("kind") not in ("street", "beach", "park", "car"):
+    if time == "night":
         ctx.rectangle(0, 0, W, H); ctx.set_source_rgba(0.05, 0.06, 0.15, 0.12); ctx.fill()
     g = cairo.RadialGradient(W / 2, 560, 300, W / 2, 560, 1300)
     g.add_color_stop_rgba(0, 0, 0, 0, 0)
@@ -564,23 +421,18 @@ def _draw(spec, hospital_name):
     ctx.scale(res.WORLD, res.WORLD)
     rnd = random.Random(spec.get("id", "set"))
     kind = spec.get("kind", "room")
-    if kind in ("street", "beach", "park"):
-        exterior(ctx, spec, rnd, hospital_name)
-    elif kind == "car":
-        car_interior(ctx, spec, rnd)
-    else:
-        base = dict(PALETTE.get(kind, PALETTE["room"]))
-        base.update({k: v for k, v in spec.items() if v is not None})
-        spec = base
-        shell(ctx, spec, rnd)
-        backs = spec.get("back", [])
-        n = len(backs)
-        for i, name in enumerate(backs):
-            x = BL + (BR - BL) * (i + 1) / (n + 1)
-            back_prop(ctx, name, x, spec, rnd, hospital_name)
-        for side in ("L", "R"):
-            for name in spec.get("left" if side == "L" else "right", []):
-                side_prop(ctx, name, side, spec, rnd)
+    base = dict(PALETTE.get(kind, PALETTE["room"]))
+    base.update({k: v for k, v in spec.items() if v is not None})
+    spec = base
+    shell(ctx, spec, rnd)
+    backs = spec.get("back", [])
+    n = len(backs)
+    for i, name in enumerate(backs):
+        x = BL + (BR - BL) * (i + 1) / (n + 1)
+        back_prop(ctx, name, x, spec, rnd, hospital_name)
+    for side in ("L", "R"):
+        for name in spec.get("left" if side == "L" else "right", []):
+            side_prop(ctx, name, side, spec, rnd)
     _lighting(ctx, spec)
     surf.flush()
     a = np.ndarray((res.WORLD_H, res.WORLD_W, 4), np.uint8, surf.get_data(), strides=(surf.get_stride(), 4, 1))
@@ -590,7 +442,7 @@ def _draw(spec, hospital_name):
 def _draw_front(spec):
     """Foreground layer (drawn over the characters), RGBA, or None."""
     name = spec.get("front", "none")
-    if name in (None, "none") or spec.get("kind") in ("street", "beach", "park", "car"):
+    if name in (None, "none"):
         return None
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, res.WORLD_W, res.WORLD_H)
     ctx = cairo.Context(surf)

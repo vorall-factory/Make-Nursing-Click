@@ -149,6 +149,7 @@ def run(bot: str, channels: list[tuple[str, object]], workflow: str, inputs_for,
             print("[watchdog] report emailed")
         except Exception as e:
             print("[watchdog] email failed:", e)
+            return 1                             # the run goes red, so GitHub itself emails the owner
     else:
         print("[watchdog] all good - nothing to report")
     return 0

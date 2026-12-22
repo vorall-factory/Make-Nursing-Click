@@ -230,6 +230,18 @@ class YouTube:
             _, resp = req.next_chunk(num_retries=5)
         return resp["id"]
 
+    def video_at(self, when, minutes: int = 5) -> dict | None:
+        """{"id", "title"} of the channel's own video set to go public at that time, or None."""
+        import datetime as _dt
+        uploads = self.channel()["contentDetails"]["relatedPlaylists"]["uploads"]
+        ids = [i["contentDetails"]["videoId"] for i in self.svc.playlistItems().list(
+            part="contentDetails", playlistId=uploads, maxResults=50).execute(num_retries=3).get("items", [])]
+        for v in self.svc.videos().list(part="status,snippet", id=",".join(ids)).execute(num_retries=3).get("items", []) if ids else []:
+            at = v["status"].get("publishAt")
+            if at and abs((_dt.datetime.fromisoformat(at.replace("Z", "+00:00")) - when).total_seconds()) <= minutes * 60:
+                return {"id": v["id"], "title": v["snippet"]["title"]}
+        return None
+
     def set_thumbnail(self, video_id: str, jpg: str):
         self.svc.thumbnails().set(videoId=video_id, media_body=MediaFileUpload(jpg, mimetype="image/jpeg")).execute(num_retries=3)
 

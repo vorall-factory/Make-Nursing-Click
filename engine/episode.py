@@ -446,7 +446,7 @@ class Episode:
     # -- building
     def _voice_of(self, who):
         if who == NARRATOR:
-            return self.b.get("narrator_voice", "bm_george"), 1.0
+            return self.b.get("narrator_voice", "am_echo"), 1.0
         c = self.chars[who]
         voice = c.get("voice", "af_bella")
         return (STAND_IN_VOICE if voice in BANNED_VOICES else voice), c.get("speed", 1.0)
@@ -502,7 +502,7 @@ class Episode:
         if ln.get("sfx"):
             fx = sound.sfx(ln["sfx"], len(self.events))
             self.audio_parts.append((max(0.0, start - 0.15), fx, 0.75))
-            if ln["sfx"] in ("dramatic_sting", "monitor_alarm", "slam", "phone_ring", "heartbeat"):
+            if ln["sfx"] in ("monitor_alarm", "phone_ring", "heartbeat"):
                 start += min(1.0, len(fx) / SR * 0.5)
         self.audio_parts.append((start, a, 1.0))
         end = start + len(a) / SR
@@ -512,7 +512,7 @@ class Episode:
         mom = ln.get("moment") if ln.get("moment") in moments.MOMENTS else None
         if str(ln.get("moment") or "").startswith("pic:") and ln["moment"][4:] in (self.b.get("pictures") or {}):
             mom = ln["moment"]                     # a picture the bot designed itself
-        if mom in moments.NOT_FOR_STUDY or (mom == "lab_results" and not clinical.has_labs(ln["text"])) or (
+        if (mom == "lab_results" and not clinical.has_labs(ln["text"])) or (
                 mom == "patient_bed" and block.get("kind") == "scene"):
             mom = None
         if ln["who"] == NARRATOR and not ln.get("no_moment"):

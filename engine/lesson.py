@@ -63,7 +63,8 @@ RULES = f"""SHOW RULES (owner rules, always follow):
   after a question is asked in a case, add ONE narrator line with "pause": true that hands the decision to the
   viewer ("Your call: what do you check first?") - the video pauses a few seconds before the coworker answers.
   Exam questions are written the same way: "You are the nurse caring for...".
-- ANIME FIRST, WITH STORIES (owner rule): this is an animated drama worth watching, set on a real hospital unit. Show
+- ANIME FIRST, WITH STORIES (owner rule): this is an animated hospital story worth watching, set on a real unit; the story always serves the
+  nursing lesson (no romance, gossip or family secrets). Show
   real ongoing situations - rounds, call lights, a patient who is scared or stubborn or funny, a family member at the
   bedside, the doctor stopping by, a busy charge nurse - and real DIALOGUE WITH THE PATIENT (the patient talks: their
   symptoms in their own words, their worries, their questions). Nursing decisions come up naturally in the middle of
@@ -191,6 +192,20 @@ def _j(x) -> str:
     return json.dumps(x, ensure_ascii=False, indent=1)
 
 
+def _list(v) -> list:
+    """What Gemini sent where a list belongs: a list stays, one item becomes a list, anything else is empty."""
+    return v if isinstance(v, list) else ([v] if isinstance(v, (str, dict)) and v else [])
+
+
+def _one(v, allowed, default=""):
+    """A value only if it is one of the allowed words (a list or number sent by mistake never crashes the run)."""
+    return v if isinstance(v, str) and v in allowed else default
+
+
+def _str(v, default: str = "") -> str:
+    return re.sub(r"\s+", " ", v).strip() or default if isinstance(v, str) else default
+
+
 def _obj(out, key: str | None = None) -> dict:
     """Gemini sometimes answers with a bare list; turn it into the object we asked for."""
     if isinstance(out, dict):
@@ -243,8 +258,11 @@ def patient_character(case: dict, k: int, used: set | None = None) -> dict:
     from .clinical import patient_spec
     p = case.get("patient") if isinstance(case.get("patient"), dict) else {}
     sex = "male" if str(p.get("sex", "")).lower().startswith("m") else "female"
-    age = int(p["age"]) if str(p.get("age", "")).isdigit() else 50
-    name = str(p.get("name") or ("Mr. Davis" if sex == "male" else "Mrs. Alvarez"))[:28]
+    m = re.search(r"\d{1,3}", str(p.get("age") or ""))
+    age = int(m.group()) if m and int(m.group()) <= 110 else 50
+    name = _str(p.get("name"))[:28]
+    if not re.search(r"[A-Za-z]{2}", name):
+        name = "Mr. Davis" if sex == "male" else "Mrs. Alvarez"
     key = _patient_key(name, sex)
     known = PATIENTS.get(key)
     if not known or (known["age"] < 13) != (age < 13):         # a child and an adult with one last name are two people
@@ -291,11 +309,12 @@ def _sets_text() -> str:
     return ", ".join(f"{s['id']} ({s['name']})" for s in _all_sets() if s["id"] != "teaching_room")
 
 
+SFX = ("door", "footsteps", "monitor_alarm", "pager", "overhead_page", "phone_ring", "heartbeat", "gasp")
 LINE_SHAPE = f"""A line: {{"who": "{MARSHA}|a coworker id|narrator", "text": "1-3 short spoken sentences",
   "expr": one of {puppet.EXPRS}, "pose": one of {puppet.POSES},
   "moment": "what the screen shows for this line (owner rule SHOW WHAT IS SAID): one of {moments.NAMES} or 'custom' or ''",
   "picture": "only when moment is 'custom': one sentence describing the picture",
-  "sfx": "optional: door|footsteps|monitor_alarm|pager|overhead_page|phone_ring|heartbeat|gasp",
+  "sfx": "optional: {'|'.join(SFX)}",
   "pause": true only on the narrator's "Your call" line that hands the decision to the viewer}}"""
 
 
@@ -359,15 +378,19 @@ Each case has 1-3 steps (a step can be later the same shift or the next shift)."
     out = _ask(prompt, model, 1.0)
     if website:
         out["classes"], out["teaser"] = [key], ""
-    out["classes"] = [c for c in out.get("classes", []) if c in CLASSES][:3] or [key]
+    out["title"], out["topic"] = _str(out.get("title"), topic)[:120], _str(out.get("topic"), topic)[:120]
+    for k in ("think_like_a_nurse", "real_life", "story_note", "teaser"):
+        out[k] = _str(out.get(k))
+    out["recap_points"] = [p for p in _list(out.get("recap_points")) if isinstance(p, str)]
+    out["classes"] = [c for c in _list(out.get("classes")) if _one(c, CLASSES)][:3] or [key]
     if out["classes"][0] != key:
         out["classes"] = [key] + [c for c in out["classes"] if c != key][:2]
-    out["client_need"] = out.get("client_need") if out.get("client_need") in curriculum.CLIENT_NEEDS else ""
+    out["client_need"] = _one(out.get("client_need"), curriculum.CLIENT_NEEDS)
     out["curriculum_topic"] = topic
-    cases = [c for c in out.get("cases", []) if isinstance(c, dict) and c.get("steps")]
+    cases = [c for c in _list(out.get("cases")) if isinstance(c, dict) and (c.get("steps") or c.get("patient") or c.get("key_point"))]
     for c in cases:                                   # a new location the case needs: built from the kit, kept for later
         ns = c.get("new_set")
-        if isinstance(ns, dict) and ns.get("spec") and c.get("set") not in {s["id"] for s in _all_sets()}:
+        if isinstance(ns, dict) and isinstance(ns.get("spec"), dict) and not _one(c.get("set"), {s["id"] for s in _all_sets()}):
             try:
                 from .story import _fix_set
                 st = _fix_set(dict(ns, spec=dict(ns["spec"])))
@@ -380,11 +403,12 @@ Each case has 1-3 steps (a step can be later the same shift or the next shift)."
                 print("[lesson] new location skipped:", e)
     set_ids = {s["id"] for s in _all_sets()}
     for c in cases:
-        c["set"] = c.get("set") if c.get("set") in set_ids - {"teaching_room"} else "patient_room"
-        c["nurse"] = c.get("nurse") if c.get("nurse") in COWORKERS else rnd.choice(COWORKERS[:3])
-        c["helper"] = c.get("helper") if c.get("helper") in COWORKERS + [MARSHA] and c.get("helper") != c["nurse"] else MARSHA
-        c["class"] = c.get("class") if c.get("class") in CLASSES else out["classes"][0]
-        c["doctor"] = c.get("doctor") if c.get("doctor") in DOCTORS else ""
+        c["title"] = _str(c.get("title"), topic)[:100]
+        c["set"] = _one(c.get("set"), set_ids - {"teaching_room"}, "patient_room")
+        c["nurse"] = _one(c.get("nurse"), COWORKERS) or rnd.choice(COWORKERS[:3])
+        c["helper"] = _one(c.get("helper"), [x for x in COWORKERS + [MARSHA] if x != c["nurse"]], MARSHA)
+        c["class"] = _one(c.get("class"), CLASSES, out["classes"][0])
+        c["doctor"] = _one(c.get("doctor"), DOCTORS)
     if sum(1 for c in cases[:n_cases] if c["doctor"]) < 2:      # owner rule: doctors in at least 2 cases
         for c in [c for c in cases[:n_cases] if not c["doctor"]][:2 - sum(1 for c in cases[:n_cases] if c["doctor"])]:
             c["doctor"] = rnd.choice(DOCTORS)
@@ -407,7 +431,7 @@ She talks straight to the viewer like a friend who's a great nurse (about 200-24
 Every line is who="{MARSHA}". {LINE_SHAPE}
 Return JSON: {{"lines": [...]}}"""
     out = _ask(prompt, model, 0.9, "lines")
-    return [ln for ln in out.get("lines", []) if isinstance(ln, dict) and str(ln.get("text", "")).strip()]
+    return [ln for ln in _list(out.get("lines")) if isinstance(ln, dict) and str(ln.get("text", "")).strip()]
 
 
 MIN_CASE_WORDS, MIN_CASE_QUESTIONS = 330, 2
@@ -504,6 +528,8 @@ _GUESTS: list[dict] = []          # the case's patient, so a line written as "Mr
 def _clean_line(ln: dict, ids: set) -> dict | None:
     if not isinstance(ln, dict):
         return None
+    if not isinstance(ln.get("text") or ln.get("line") or ln.get("dialogue"), str):      # nothing a voice can read
+        return None
     ln = dict(ln, text=ln.get("text") or ln.get("line") or ln.get("dialogue") or "",
               who=ln.get("who") or ln.get("speaker") or ln.get("character") or "")
     if not str(ln["text"]).strip():
@@ -518,15 +544,15 @@ def _clean_line(ln: dict, ids: set) -> dict | None:
     if your_call:                                     # owner rule: the narrator hands the decision over, then it pauses
         who = NARRATOR
     out = {"who": who, "text": re.sub(r"\s+", " ", str(ln["text"])).strip(),
-           "expr": ln.get("expr") if ln.get("expr") in puppet.EXPRS else "neutral",
-           "pose": ln.get("pose") if ln.get("pose") in puppet.POSES else "stand", "style": "say"}
+           "expr": _one(ln.get("expr"), puppet.EXPRS, "neutral"),
+           "pose": _one(ln.get("pose"), puppet.POSES, "stand"), "style": "say"}
     m = str(ln.get("moment") or "").strip()
     if m in moments.NAMES:
         out["moment"] = m
     elif m == "custom" and str(ln.get("picture", "")).strip():
         out["moment"], out["picture"] = "custom", str(ln["picture"]).strip()
-    if ln.get("sfx"):
-        out["sfx"] = str(ln["sfx"])
+    if _one(ln.get("sfx"), SFX):
+        out["sfx"] = ln["sfx"]
     if (ln.get("pause") is True or your_call) and who == NARRATOR:
         out["pause"] = True
     return out
@@ -556,30 +582,31 @@ def _clean_case(out: dict, case: dict, patient: dict | None = None) -> dict:
     ids = {c["id"] for c in CAST} | ({patient["id"]} if patient else set())
     set_ids = {s["id"] for s in _all_sets()}
     scenes = []
-    for sc in out.get("scenes", []) if isinstance(out.get("scenes"), list) else []:
+    for sc in _list(out.get("scenes")):
         if not isinstance(sc, dict):
             continue
-        lines = [x for x in (_clean_line(l, ids) for l in (sc.get("lines") or sc.get("dialogue") or [])) if x]
+        lines = [x for x in (_clean_line(l, ids) for l in _list(sc.get("lines") or sc.get("dialogue"))) if x]
         if not lines:
             continue
-        chars = [c for c in sc.get("characters", []) if c in ids][:3]
+        chars = [c for c in dict.fromkeys(x for x in _list(sc.get("characters")) if isinstance(x, str)) if c in ids][:3]
         for ln in lines:                         # everyone who speaks is on screen
             if ln["who"] in ids and ln["who"] not in chars and len(chars) < 3:
                 chars.append(ln["who"])
-        scenes.append({"set": sc.get("set") if sc.get("set") in set_ids else case["set"], "clock": sc.get("clock") or "10:00",
-                       "card": str(sc.get("card") or "")[:40], "characters": chars, "lines": lines})
+        scenes.append({"set": _one(sc.get("set"), set_ids, case["set"]), "clock": _str(sc.get("clock"), "10:00"),
+                       "card": _str(sc.get("card"))[:40], "characters": chars, "lines": lines})
     qs = []
     for q in out.get("questions", []) if isinstance(out.get("questions"), list) else []:
-        if not isinstance(q, dict) or not isinstance(q.get("options"), list) or len(q["options"]) != 4:
+        if not isinstance(q, dict) or not isinstance(q.get("options"), list) or len(q["options"]) != 4 \
+                or not all(isinstance(o, (str, int, float)) and str(o).strip() for o in q["options"]):       # every option must be readable
             continue
         ans = sorted({_answer_index(a) for a in (q.get("answer") if isinstance(q.get("answer"), list) else [q.get("answer")])} - {None})
-        if not ans or not str(q.get("stem", "")).strip():
+        if not ans or not _str(q.get("stem")) or not _str(q.get("rationale")):
             continue
         after = q.get("after_scene")
-        after = int(after) if str(after).strip().isdigit() else len(qs)
-        bridge = [str(x).strip() for x in (q.get("reflect") or [])[:2] if str(x).strip()]
-        if str(q.get("lead_in") or "").strip():
-            bridge.append(str(q["lead_in"]).strip())
+        after = int(after) if re.fullmatch(r"\d{1,2}", str(after).strip()) else len(qs)
+        bridge = [str(x).strip() for x in _list(q.get("reflect"))[:2] if _str(x)]
+        if _str(q.get("lead_in")):
+            bridge.append(_str(q["lead_in"]))
         qs.append({"after_scene": min(after, max(0, len(scenes) - 1)), "_bridge": bridge,
                    "type": "sata" if len(ans) > 1 or q.get("type") == "sata" else "single", "stem": str(q["stem"]).strip(),
                    "options": [re.sub(r"^\s*[A-Da-d][\).:]\s*", "", str(o)).strip() for o in q["options"]],
@@ -619,14 +646,14 @@ Return JSON: {{"ok": true|false (true only if the case is accurate as returned),
 If something cannot be made accurate, delete it from the case."""
     out = _ask(prompt, model, 0.2, "case", strong=True)
     fixed = out.get("case") if isinstance(out.get("case"), dict) else None
-    issues = [str(x) for x in out.get("issues", []) if str(x).strip()]
+    issues = [x for x in _list(out.get("issues")) if _str(x)]
     if fixed:
         fixed = _clean_case(fixed, {"set": written["scenes"][0]["set"] if written["scenes"] else "patient_room",
                                     "title": written["title"], "class": written["class"], "nurse": written.get("nurse"),
                                     "patient_char": written.get("patient_char")})
         if not fixed["scenes"]:
             fixed = None
-    return bool(out.get("ok")), fixed or written, issues
+    return out.get("ok") is True or str(out.get("ok")).lower() == "true", fixed or written, issues
 
 
 def write_recap(pl: dict, model: str, website: bool = False) -> list[dict]:
@@ -640,7 +667,7 @@ End warmly: download today's practice set, log your score in the tracker, and se
 {LINE_SHAPE}
 Return JSON: {{"lines": [...]}}"""
         out = _ask(prompt, model, 0.7, "lines")
-        return [ln for ln in out.get("lines", []) if isinstance(ln, dict) and str(ln.get("text", "")).strip()]
+        return [ln for ln in _list(out.get("lines")) if isinstance(ln, dict) and str(ln.get("text", "")).strip()]
     prompt = f"""Write Nurse Marsha's closing for "{pl['title']}" (about 120-160 words, 5-7 lines, who="{MARSHA}").
 {RULES}
 She sums up how to THINK LIKE A NURSE about {pl['topic']}: {_j(pl.get('recap_points', []))}
@@ -649,7 +676,7 @@ End warmly: they've got this, and to subscribe so the next topic clicks too. No 
 {LINE_SHAPE}
 Return JSON: {{"lines": [...]}}"""
     out = _ask(prompt, model, 0.8, "lines")
-    return [ln for ln in out.get("lines", []) if isinstance(ln, dict) and str(ln.get("text", "")).strip()]
+    return [ln for ln in _list(out.get("lines")) if isinstance(ln, dict) and str(ln.get("text", "")).strip()]
 
 
 def youtube_meta(pl: dict, model: str) -> dict:
@@ -660,8 +687,11 @@ Return JSON: {{"title": "max 90 chars, searchable (what students type) + curiosi
  "tags": ["12-18 tags students search"], "hashtags": ["#NCLEX", "#NursingSchool", "one topic hashtag"],
  "thumb_text": "2-4 punchy words for the thumbnail (e.g. 'HOLD OR GIVE?')", "short_hook": "a 5-8 word Short title"}}"""
     out = _ask(prompt, model, 0.8)
-    out["tags"] = [t for t in out.get("tags", []) if not re.search(r"\b20\d\d\b", str(t))]      # no old years in tags
-    out["title"] = str(out.get("title") or pl["title"])[:95]
+    for k in ("description", "thumb_text", "short_hook"):
+        out[k] = str(out[k]).strip() if isinstance(out.get(k), str) else ""
+    out["hashtags"] = ["#" + re.sub(r"\W", "", h) for h in _list(out.get("hashtags")) if _str(h) and re.sub(r"\W", "", h)]
+    out["tags"] = [t for t in _list(out.get("tags")) if isinstance(t, str) and not re.search(r"\b20\d\d\b", str(t))]      # no old years in tags
+    out["title"] = _str(out.get("title"), pl["title"])[:95]
     return out
 
 
@@ -685,7 +715,9 @@ def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bib
     intro = [x for x in (_clean_line(l, {MARSHA}) for l in write_intro(pl, model)) if x]
     for ln in intro:
         ln["who"] = MARSHA if ln["who"] != NARRATOR else NARRATOR
-    cases, review_log = [], []
+    if not intro:
+        raise RuntimeError("the opening came back empty - writing a new episode")
+    cases, review_log, dropped = [], [], []
     for k, case in enumerate(pl["cases"]):
         if website and len(cases) == 2:                       # 2 cases fit the ~12-minute members' video
             break
@@ -710,6 +742,18 @@ def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bib
             cases.append(fixed)
         else:
             print(f"[lesson] case '{written['title']}' dropped by the clinical review: {issues[:3]}")
+            dropped.append((k, case, issues))
+    for k, case, issues in dropped:                           # too few cases left: a dropped one is written again with the
+        if len(cases) >= 2:                                   # reviewer's notes, so the good work is never thrown away
+            break
+        print(f"[lesson] writing '{case['title']}' again with the reviewer's notes")
+        written = write_case(pl, dict(case, reviewer_said_to_fix=issues[:8]), k, model, voices_used)
+        if not written["scenes"] or not written["questions"]:
+            continue
+        ok, fixed, more = review_case(pl, written, model)
+        if ok and fixed["questions"]:
+            cases.append(fixed)
+            next(r for r in review_log if r["case"] == written["title"]).update(cleared=True, issues=issues + more, light=gemini.last_was_lite())
     if len(cases) < 2:
         raise RuntimeError("fewer than 2 cases passed the clinical review - writing a new episode")
     if not any(_has_sata(c) for c in cases):                  # the review removed it: one more try, reviewed like the rest
@@ -722,6 +766,9 @@ def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bib
                 next(r for r in review_log if r["case"] == fixed["title"])["light"] = gemini.last_was_lite()
     _GUESTS[:] = []                                           # the closing is Marsha's alone
     recap = [x for x in (_clean_line(l, {MARSHA}) for l in write_recap(pl, model, website)) if x]
+    if not recap:
+        recap = [{"who": MARSHA, "text": t, "expr": "happy", "pose": "stand", "style": "say"} for t in
+                 [*pl["recap_points"][:4], pl["teaser"], "You've got this. Subscribe, and I will see you in the next lesson."] if t]
     meta = youtube_meta(pl, model)
     script = {"n": n, "title": pl["title"], "topic": pl["topic"], "classes": pl["classes"],
               "think_like_a_nurse": pl.get("think_like_a_nurse", ""), "intro": intro, "cases": cases, "recap": recap,

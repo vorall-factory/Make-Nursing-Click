@@ -50,13 +50,23 @@ jobs:
       - uses: actions/cache@v5
         with:
           path: ~/.cache/huggingface
-          key: kokoro-82m-v1
+          key: kokoro-82m-v2
       - name: Install
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg libcairo2 fonts-inter > /dev/null
+          sudo apt-get -o Acquire::Retries=5 update -qq && sudo apt-get -o Acquire::Retries=5 install -y -qq espeak-ng ffmpeg libcairo2 fonts-inter > /dev/null
           pip install -q "torch<2.10" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
           pip uninstall -y -q spacy-curated-transformers curated-transformers curated-tokenizers || true
+      - name: Voices (all of them, kept in the cache)
+        run: |
+          for i in 1 2 3; do
+            python -c "
+          from huggingface_hub import snapshot_download
+          snapshot_download('hexgrad/Kokoro-82M', allow_patterns=['*.json', '*.pth', 'voices/*.pt'])
+          from kokoro import KPipeline
+          [KPipeline(lang_code=c, repo_id='hexgrad/Kokoro-82M') for c in 'ab']" && break
+            echo "voice download stopped - trying again"; sleep 30
+          done
       - name: Make the study day
         env:
           REMAKE: ${{ inputs.remake }}

@@ -35,11 +35,9 @@ def _pipe(lang: str):
 
 # ---------------------------------------------------------------- OWNER RULE: websites are said "dot com"
 # The voice can't read "." - so for the VOICE every website is rewritten with the word "dot"
-# ("bookinggecko.com" -> "booking gecko dot com"), while captions / bubbles / descriptions keep the
-# real ".com". Applies to every website, on every channel, now and in the future.
-_SPOKEN_NAMES = {"bookinggecko": "booking gecko", "voralltech": "vorall tech",
-                 "disciplinefrequencyzone": "discipline frequency zone", "eclatnyc": "eclat N Y C",
-                 "jimmygeffrard": "jimmy geffrard", "makenursingclick": "make nursing click"}
+# ("makenursingclick.com" -> "make nursing click dot com"), while captions / bubbles / descriptions keep the
+# real ".com".
+_SPOKEN_NAMES = {"makenursingclick": "make nursing click"}
 _TLDS = "com|net|org|io|co|tv|app|ai|us|me|info|biz|dev|shop|store|online|site|nyc|ht"
 DOMAIN_RE = re.compile(r"(?:https?://)?(?:www\.)?((?:[a-z0-9-]+\.)+(?:" + _TLDS + r"))\b(/[\w\-/?=&%#]*)?", re.I)
 
