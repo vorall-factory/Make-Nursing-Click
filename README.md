@@ -33,7 +33,7 @@ Workflow: *Make Nursing Click website study day* (3:23 AM New York, backup 10:23
 - `engine/comments.py`, `engine/watchdog.py` — replies and the safety checks
 
 ## Secrets (Settings → Secrets and variables → Actions) — the owner pastes the values
-`GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DRIVE_REFRESH_TOKEN`, `YT_REFRESH_TOKEN`
+`GEMINI_API_KEY` (+ optional backups `GEMINI_API_KEY_2`, `GEMINI_API_KEY_3`, each from its own Google project — when one is used up the bot uses the others), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DRIVE_REFRESH_TOKEN`, `YT_REFRESH_TOKEN`
 
 ## Runs
 `python -m engine.main --dry-run --seconds 90` (test, no upload) · `--check` (logins) · `--publish-now` · `--website` (members' study day; add `--dry-run` to test)

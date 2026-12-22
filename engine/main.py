@@ -36,7 +36,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from . import curriculum, episode, google_io, lesson, practice, story
+from . import curriculum, episode, gemini, google_io, lesson, practice, story
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 YT_SECRET = "YT_REFRESH_TOKEN"
@@ -129,9 +129,11 @@ def check_logins() -> int:
     except Exception as e:
         ok = False
         print(f"[check] Drive login FAILED: {e}")
-    key = os.environ.get("GEMINI_API_KEY", "").strip()
-    print(f"[check] Gemini key: {'present, length ' + str(len(key)) if key else 'MISSING'}")
-    return 0 if ok and key else 1
+    for name in gemini.KEY_SECRETS:                # key 1 is required; keys 2 and 3 are optional backups
+        key = os.environ.get(name, "").strip()
+        print(f"[check] {name}: {'present, length ' + str(len(key)) if key else ('MISSING' if name == gemini.KEY_SECRETS[0] else 'not set (optional backup)')}")
+    print(f"[check] Gemini keys in use: {len(gemini.keys())} of 3")
+    return 0 if ok and os.environ.get(gemini.KEY_SECRETS[0], "").strip() else 1
 
 
 def prepare_pictures(script: dict, bible: dict, model: str) -> None:
