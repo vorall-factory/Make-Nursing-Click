@@ -61,6 +61,11 @@ RULES = f"""SHOW RULES (owner rules, always follow):
   after a question is asked in a case, add ONE narrator line with "pause": true that hands the decision to the
   viewer ("Your call: what do you check first?") - the video pauses a few seconds before the coworker answers.
   Exam questions are written the same way: "You are the nurse caring for...".
+- ANIME FIRST, WITH STORIES (owner rule): this is an animated drama worth watching, set on a real hospital unit. Show
+  real ongoing situations - rounds, call lights, a patient who is scared or stubborn or funny, a family member at the
+  bedside, the doctor stopping by, a busy charge nurse - and real DIALOGUE WITH THE PATIENT (the patient talks: their
+  symptoms in their own words, their worries, their questions). Nursing decisions come up naturally in the middle of
+  the action. Characters have personalities and the stories can continue from one episode to the next.
 - OLDER ADULTS & LONG-TERM CARE (owner rule): include nursing home / rehab cases often (Willow Creek Care Center),
   with residents who are older adults: skin integrity (pressure injury stages 1-4, Braden scale, turning every 2 hours,
   heels off the bed, moisture), C. diff (contact precautions, soap and water - alcohol gel does not kill the spores),
@@ -139,10 +144,11 @@ FIXED_SETS = [
               "window": "city", "back": ["whiteboard", "window_big", "clock", "plants"], "left": [], "right": [], "front": "table"}},
 ]
 
-# Recurring cast. Marsha is fixed; coworkers rotate through cases (patients are shown in moments, in bed).
+# Recurring cast. Marsha is fixed (voice af_sky - owner choice); coworkers and doctors rotate through cases.
+# Each case also gets its own talking patient (patient_character), drawn sitting up in bed in bed rooms.
 CAST = [
     {"id": MARSHA, "name": "Nurse Marsha", "role": "host and experienced nurse", "spec": dict(puppet.MARSHA),
-     "voice": "af_heart", "speed": 0.98, "color": "#5b8fd6"},
+     "voice": "af_sky", "speed": 0.98, "color": "#5b8fd6"},
     {"id": "jordan", "name": "Jordan", "role": "new-grad nurse, eager, sometimes picks the wrong answer and learns",
      "voice": "am_liam", "speed": 1.0, "color": "#2f7d4b",
      "spec": {"build": "male", "skin": "#c68a62", "hair": "fade", "hair_color": "#20140e", "outfit": "scrubs",
@@ -209,8 +215,27 @@ def new_bible(show: dict) -> dict:
             "narrator_voice": NARRATOR_VOICE, "pictures": {}, "episodes": []}
 
 
-def _cast_text() -> str:
-    return "; ".join(f"{c['id']} = {c['name']} ({c['role']})" for c in CAST)
+def _cast_text(extra: list | None = None) -> str:
+    return "; ".join(f"{c['id']} = {c['name']} ({c['role']})" for c in CAST + list(extra or []))
+
+
+PATIENT_VOICES = {"female": ["af_kore", "af_nova", "af_river", "bf_emma", "af_jessica"],
+                  "male": ["am_adam", "am_fenrir", "am_puck", "bm_lewis", "bm_daniel"]}
+
+
+def patient_character(case: dict, k: int) -> dict:
+    """The case's patient as a speaking character: name, voice by sex, a gown and socks, older look when 65+."""
+    from .clinical import patient_spec
+    p = case.get("patient") if isinstance(case.get("patient"), dict) else {}
+    sex = "male" if str(p.get("sex", "")).lower().startswith("m") else "female"
+    age = int(p["age"]) if str(p.get("age", "")).isdigit() else 50
+    name = str(p.get("name") or ("Mr. Davis" if sex == "male" else "Mrs. Alvarez"))[:28]
+    seed = sum(map(ord, name)) + k
+    spec = patient_spec(seed, child=age < 13, elder=age >= 65, male=sex == "male")
+    voices = PATIENT_VOICES[sex]
+    return {"id": f"patient{k + 1}", "name": name, "role": f"patient, {age}, {p.get('story', '')}"[:120],
+            "voice": voices[seed % len(voices)], "speed": 0.95 if age >= 65 else 1.0, "color": "#7d8a99",
+            "spec": spec, "guest": True}
 
 
 def _sets_text() -> str:
@@ -225,7 +250,7 @@ LINE_SHAPE = f"""A line: {{"who": "{MARSHA}|a coworker id|narrator", "text": "1-
   "pause": true only on the narrator's "Your call" line that hands the decision to the viewer}}"""
 
 
-FORMAT = 2       # script layout version: 2 = question right after each decision, with the reflection before it
+FORMAT = 3       # script layout version: 3 = ongoing story with talking patients, a question after each decision
 KNOWN_SETS: list[dict] = []          # fixed sets + sets the bot built for earlier lessons (filled by write_lesson)
 
 
@@ -233,20 +258,21 @@ def _all_sets() -> list[dict]:
     return KNOWN_SETS or FIXED_SETS
 
 
-def plan(model: str, minutes: float, done_topics: list[str], focus: tuple[str, str]) -> dict:
+def plan(model: str, minutes: float, done_topics: list[str], focus: tuple[str, str], story: list | None = None) -> dict:
     """Outline today's lesson around the program topic in `focus` (course key, topic)."""
     rnd = random.Random()
     key, topic = focus
     keys = [key] + rnd.sample([k for k in CLASSES if k != key], 2)
     seeds = {k: CLASSES[k][1][:8] for k in keys}
-    n_cases = 4 if minutes >= 16 else 3
+    n_cases = 3                                   # fewer, richer cases: real ongoing situations with patient dialogue
     prompt = f"""You plan one episode of "Make Nursing Click" ({minutes:.0f} minutes, about {int(minutes * WPM)} spoken words).
 {RULES}
 CAST (nurses and doctors who can appear in cases): {_cast_text()}
 HOSPITAL SETS: {_sets_text()}
 CLASS OPTIONS (key: name: example topics): {_j({k: [CLASSES[k][0], seeds[k]] for k in keys})}
 ALL CLASS KEYS: {list(CLASSES)}
-RECENT LESSONS (use new patients and new angles): {done_topics[-30:]}
+RECENT LESSONS (use new angles): {done_topics[-30:]}
+THE STORY SO FAR on the unit (continue a thread when it fits the topic - a returning patient, a nurse's storyline): {_j((story or [])[-6:])}
 
 TODAY'S PROGRAM TOPIC (required): "{topic}" from {CLASSES[key][0]}. Build the whole lesson around it.
 Include an ER triage or nursing home case whenever the topic allows. An episode may mix 1-3 classes when the topic truly
@@ -267,7 +293,9 @@ Return JSON:
                           "story": "admitting problem + key history in one sentence"}},
               "steps": [ {{"clock": "HH:MM", "what_happens": "...", "the_question": "what the nurse asks the helper"}} ],
               "key_point": "the nursing judgment this case teaches"}} ],
-  "recap_points": ["3-4 short think-like-a-nurse takeaways"]}}
+  "recap_points": ["3-4 short think-like-a-nurse takeaways"],
+  "story_note": "one sentence: what happened in this episode's story (for the next episodes)",
+  "teaser": "one sentence teasing what happens next on the unit (an open thread for a later episode)"}}
 Each case has 1-3 steps (a step can be later the same shift or the next shift)."""
     out = _ask(prompt, model, 1.0)
     out["classes"] = [c for c in out.get("classes", []) if c in CLASSES][:3] or [key]
@@ -309,12 +337,12 @@ Each case has 1-3 steps (a step can be later the same shift or the next shift)."
 def write_intro(pl: dict, model: str) -> list[dict]:
     prompt = f"""Write Nurse Marsha's opening for "Make Nursing Click": "{pl['title']}" (topic: {pl['topic']}).
 {RULES}
-She stands in her teaching room and talks straight to the viewer (about 220-260 words, 8-12 lines):
+She talks straight to the viewer like a friend who's a great nurse (about 200-240 words, 8-11 lines):
  - a warm hook in the first sentence (a real-shift moment students recognize)
- - what today's topic is and the classes it belongs to ({', '.join(CLASSES[c][0] for c in pl['classes'])})
- - briefly how it shows up in real nursing life: {pl.get('real_life', '')}
+ - exactly what this episode focuses on: {pl['topic']} ({', '.join(CLASSES[c][0] for c in pl['classes'])})
+ - why this topic is IMPORTANT for nurses - what happens to patients when nurses get it right or miss it: {pl.get('real_life', '')}
  - how a nurse THINKS about it: {pl.get('think_like_a_nurse', '')} - and tell them to "think like a nurse"
- - what they'll see: real-life cases, then exam questions with a countdown ("pause if you need more time")
+ - a teaser for the story they're about to watch on the unit (no lecture, no "today's lesson plan")
 Every line is who="{MARSHA}". {LINE_SHAPE}
 Return JSON: {{"lines": [...]}}"""
     out = _ask(prompt, model, 0.9, "lines")
@@ -322,26 +350,25 @@ Return JSON: {{"lines": [...]}}"""
 
 
 def write_case(pl: dict, case: dict, k: int, model: str) -> dict:
+    pat = patient_character(case, k)
     prompt = f"""Write case {k + 1} of "Make Nursing Click": "{pl['title']}" (topic: {pl['topic']}).
 {RULES}
-CAST: {_cast_text()}
+CAST: {_cast_text([pat])}
+THE PATIENT TALKS: {pat['id']} is {pat['name']} - give them real lines (how they feel, what they're scared of, questions).
 CASE PLAN: {_j(case)}
 
-THIS IS A STORY, NOT A CLASSROOM (owner rule): the case plays out live in the hospital like an anime episode worth
-watching. Write one short scene per step (about 300-380 words of dialogue in total). Each scene builds up to ONE
-decision the nurses make, and right after that decision the video shows an NCLEX-style question about it - then the
-story continues with the next scene and the next decision.
- - step 1: {case['nurse']} calls {case['helper']} into the room (or over at the station), says who the patient is and
-   what's going on, then asks what to do. {case['helper']} answers {'correctly, explaining why' if case.get('helper_right', True) else 'WRONG at first (a common student mistake); then someone corrects it clearly with the reason'}.
- - later steps continue the same patient ("Later that night...") and end at a new decision.
- - {('DOCTOR: ' + case['doctor'] + ' is in this case - e.g. gives a verbal/phone/written order or gets an SBAR call. The decision is about what the nurse checks or does FIRST with that order, from the angle: ' + str(case.get('angle', ''))) if case.get('doctor') else 'Angle: ' + str(case.get('angle', 'priority'))}
- - the narrator may add a short line to set the time or show something happening. No lecture, no classroom.
-"questions": ONE NCLEX-style question per scene (one per decision), with "after_scene": the scene's index (0, 1, 2).
- The question tests the decision that was just made, asked the way nursing school and the NCLEX ask it (priority, first
- action, needs follow-up, teaching, select-all). Its rationale ends with one sentence on how this shows up on exams.
-Scene shape: {{"set": "{case['set']}", "clock": "HH:MM", "card": "short on-screen card like 'ROOM 512 - 7:40 AM' or 'LATER THAT NIGHT'",
-  "characters": ["ids on screen, max 3"], "lines": [...]}}
-{LINE_SHAPE}
+THIS IS A STORY, NOT A CLASSROOM (owner rule): the case plays out live like an anime episode worth watching.
+Write 2-4 scenes of a REAL ONGOING SITUATION (about 420-520 words of dialogue in total): nurses working, the patient
+talking with them ({pat['id']}), maybe family or the doctor, small realistic moments (call light, vitals, meds,
+a worried question). Scenes are not built around one question - the story flows, and 2-3 NURSING DECISIONS come up
+naturally along the way (who/what first, an order to check, a change in the patient, delegation, teaching).
+ - {case['nurse']} and {case['helper']} work the case together; at the first decision {case['helper']} answers {'correctly, explaining why' if case.get('helper_right', True) else 'WRONG at first (a common student mistake); then someone corrects it clearly with the reason'}.
+ - later scenes continue the same patient ("Later that night...") as the situation changes.
+ - {('DOCTOR: ' + case['doctor'] + ' is in this case - e.g. gives a verbal/phone/written order or gets an SBAR call. One decision is what the nurse checks or does FIRST with that order, from the angle: ' + str(case.get('angle', ''))) if case.get('doctor') else 'Angle: ' + str(case.get('angle', 'priority'))}
+ - right before a decision, add the narrator's "Your call" line with "pause": true.
+"questions": ONE NCLEX-style question per decision (2-3 in the case), with "after_scene": the index of the scene where
+ that decision happens (0, 1, 2...). The video shows it right after that scene. The question tests the decision that was
+ just made, asked the way nursing school and the NCLEX ask it. Its rationale ends with one sentence on how exams ask it.
 BEFORE each question there is NO classroom intro. Instead (owner rule):
  - "reflect": 1-2 narrator lines, still inside the hospital moment, that reflect on what just happened and quickly
    explain the nurse's decision and why it was right (or why the first answer was wrong).
@@ -351,7 +378,7 @@ Question shape: {{"after_scene": 0, "reflect": ["..."], "lead_in": "...", "type"
   "rationale": "2-3 plain sentences: why the answer is right, why the most tempting wrong option is wrong, how exams ask it"}}
 Return JSON: {{"scenes": [...], "questions": [...]}}"""
     out = _ask(prompt, model, 0.85, "scenes")
-    return _clean_case(out, dict(case, nurse=case.get("nurse")))
+    return _clean_case(out, dict(case, nurse=case.get("nurse")), pat)
 
 
 def _clean_line(ln: dict, ids: set) -> dict | None:
@@ -381,8 +408,9 @@ def _answer_index(a) -> int | None:
     return "ABCD".index(t) if len(t) == 1 and t in "ABCD" else None
 
 
-def _clean_case(out: dict, case: dict) -> dict:
-    ids = {c["id"] for c in CAST}
+def _clean_case(out: dict, case: dict, patient: dict | None = None) -> dict:
+    patient = patient or case.get("patient_char")
+    ids = {c["id"] for c in CAST} | ({patient["id"]} if patient else set())
     set_ids = {s["id"] for s in _all_sets()}
     scenes = []
     for sc in out.get("scenes", []) if isinstance(out.get("scenes"), list) else []:
@@ -425,7 +453,7 @@ def _clean_case(out: dict, case: dict) -> dict:
             if text not in said:
                 lines.append({"who": NARRATOR, "text": text, "reflect": True})
     return {"title": case.get("title", ""), "class": case.get("class"), "nurse": case.get("nurse"),
-            "scenes": scenes, "questions": qs[:3]}
+            "patient_char": patient, "scenes": scenes, "questions": qs[:3]}
 
 
 def review_case(pl: dict, written: dict, model: str) -> tuple[bool, dict, list]:
@@ -450,7 +478,8 @@ If something cannot be made accurate, delete it from the case."""
     issues = [str(x) for x in out.get("issues", []) if str(x).strip()]
     if fixed:
         fixed = _clean_case(fixed, {"set": written["scenes"][0]["set"] if written["scenes"] else "patient_room",
-                                    "title": written["title"], "class": written["class"], "nurse": written.get("nurse")})
+                                    "title": written["title"], "class": written["class"], "nurse": written.get("nurse"),
+                                    "patient_char": written.get("patient_char")})
         if not fixed["scenes"]:
             fixed = None
     return bool(out.get("ok")), fixed or written, issues
@@ -460,6 +489,7 @@ def write_recap(pl: dict, model: str) -> list[dict]:
     prompt = f"""Write Nurse Marsha's closing for "{pl['title']}" (about 120-160 words, 5-7 lines, who="{MARSHA}").
 {RULES}
 She sums up how to THINK LIKE A NURSE about {pl['topic']}: {_j(pl.get('recap_points', []))}
+{('Then tease what happens next on the unit: ' + pl['teaser']) if pl.get('teaser') else ''}
 End warmly: they've got this, and to subscribe so the next topic clicks too. No medical advice to viewers.
 {LINE_SHAPE}
 Return JSON: {{"lines": [...]}}"""
@@ -479,13 +509,14 @@ Return JSON: {{"title": "max 90 chars, searchable (what students type) + curiosi
     return out
 
 
-def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bible: dict | None = None) -> dict:
+def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bible: dict | None = None,
+                 story: list | None = None) -> dict:
     """The whole episode script. Raises if fewer than 2 cases survive the clinical review.
     New locations a case needs are added to bible["sets"] so later lessons (and the renderer) have them."""
     KNOWN_SETS[:] = list((bible or {}).get("sets") or FIXED_SETS)
     focus = curriculum.next_topic(done_topics)
     print(f"[lesson] program topic: {focus[1]} ({CLASSES[focus[0]][0]}) - {curriculum.coverage(done_topics)}")
-    pl = plan(model, minutes, done_topics, focus)
+    pl = plan(model, minutes, done_topics, focus, story)
     if bible is not None:
         bible["sets"] = list(KNOWN_SETS)
     print(f"[lesson] Ep{n}: \"{pl['title']}\" ({pl['topic']}; {', '.join(pl['classes'])}), {len(pl['cases'])} cases planned")
@@ -515,7 +546,9 @@ def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bib
     script = {"n": n, "title": pl["title"], "topic": pl["topic"], "classes": pl["classes"],
               "think_like_a_nurse": pl.get("think_like_a_nurse", ""), "intro": intro, "cases": cases, "recap": recap,
               "youtube": meta, "review": review_log, "curriculum_topic": pl["curriculum_topic"], "format": FORMAT,
-              "client_need": pl.get("client_need", "")}
+              "client_need": pl.get("client_need", ""), "story_note": str(pl.get("story_note") or "")[:300],
+              "teaser": str(pl.get("teaser") or "")[:200],
+              "guests": [c["patient_char"] for c in cases if c.get("patient_char")]}
     script["scenes"] = [sc for c in cases for sc in c["scenes"]]   # flat list (thumbnail, history, pictures)
     words = sum(len(l["text"].split()) for l in intro + recap) + sum(
         len(l["text"].split()) for c in cases for sc in c["scenes"] for l in sc["lines"]) + sum(

@@ -75,10 +75,12 @@ def wrap(text, f, maxw, draw):
 # ------------------------------------------------------------------ bubbles & cards
 @lru_cache(maxsize=256)
 def _tag(name: str) -> str:
-    """Name on a speech bubble: "Nurse Marsha" -> "Marsha", doctors keep their title ("Dr. Reyes")."""
+    """Name on a speech bubble: "Nurse Marsha" -> "Marsha"; doctors and patients keep their title ("Dr. Reyes")."""
     if name.lower().startswith("dr"):
         return name
-    parts = [w for w in name.split() if w.lower() not in ("nurse", "mr.", "mrs.", "ms.")]
+    if name.lower().startswith(("mr", "ms")):            # patients keep "Mrs. Alvarez"
+        return name
+    parts = [w for w in name.split() if w.lower() != "nurse"]
     return (parts or name.split())[0]
 
 
@@ -318,7 +320,7 @@ def subtitle(text: str, shown: int, width: int = 1500):
 class Episode:
     def __init__(self, script: dict, bible: dict, fps: int = 24):
         self.s, self.b, self.fps = script, bible, fps
-        self.chars = {c["id"]: c for c in bible["characters"]}
+        self.chars = {c["id"]: c for c in list(bible["characters"]) + list(script.get("guests") or [])}
         self.sets = {st["id"]: st for st in bible["sets"]}
         self.hospital = bible.get("hospital", {}).get("name", "")
         self.events: list[dict] = []        # lines and cards in time order
@@ -557,15 +559,58 @@ class Episode:
             w.writeframes((np.clip(mix, -1, 1) * 32767).astype(np.int16).tobytes())
 
     # -- video
-    def _bg(self, set_id, time, hour=None, minute=None):
+    def _bg(self, set_id, time, hour=None, minute=None, no_bed=False):
         if set_id is None or set_id not in self.sets:
             return np.full((H, W, 3), (14, 16, 28), np.uint8), None
         st = self.sets[set_id]
         spec = dict(st["spec"], time=time)
+        if no_bed:                                 # a patient is in the scene's own bed: draw only that one
+            spec["back"] = [p for p in spec.get("back", []) if p != "bed"]
+            spec["id"] = set_id + "_nobed"
         if hour is not None:                       # the wall clock shows the story time
             spec.update(hour=int(hour), minute=int(minute or 0) // 5 * 5)
         spec.setdefault("id", set_id)
         return sets.render(spec, self.hospital)
+
+    def _faces(self, b: dict, pos: dict, M) -> list[tuple[float, float, float, float]]:
+        """Screen boxes of every patient's face in this scene (in bed or standing), after the camera move."""
+        boxes = []
+        bedded = self._bedded(b)
+        for c in b.get("chars", []):
+            if not self.chars.get(c, {}).get("guest") or c not in pos:
+                continue
+            x, feet = pos[c]
+            if c in bedded:
+                top = clinical.BED_TOP + 70 - ((puppet.OY + 600) * 0.84 - 15) + (puppet.OY - 30) * 0.84
+                size, x = 0.84 * 300, min(max(x, 520), W - 520)
+            else:
+                top, size = feet - CHAR_H * 0.98, CHAR_H * 0.27
+            x0, x1 = M[0, 0] * (x - size / 2) + M[0, 2], M[0, 0] * (x + size / 2) + M[0, 2]
+            y0, y1 = M[1, 1] * top + M[1, 2], M[1, 1] * (top + size) + M[1, 2]
+            boxes.append((x0 - 20, y0 - 20, x1 + 20, y1 + 20))
+        return boxes
+
+    def _clear_faces(self, b, pos, M, bx, by, w, h, mx):
+        """OWNER RULE: a speech bubble never covers a patient's face - it moves to the side of the face."""
+        faces = self._faces(b, pos, M)
+
+        def hits(x, y):
+            return any(x < f[2] and x + w > f[0] and y < f[3] and y + h > f[1] for f in faces)
+        if not hits(bx, by):
+            return bx, by
+        for f in faces:                                # to the side: right of the face first, then left
+            for x in (f[2] + 10, f[0] - w - 10):
+                if 10 <= x <= W - w - 10 and not hits(x, by):
+                    return x, by
+        return bx, 10 if not hits(bx, 10) else by
+
+    BED_SETS = {"patient_room", "er_bay", "labor_room", "peds_room", "nursing_home_room", "rehab_room"}
+
+    def _bedded(self, b: dict) -> set:
+        """Patients (guests in a gown) on screen in a room with a bed: they are drawn sitting up in it."""
+        if b.get("kind") != "scene" or b.get("set") not in self.BED_SETS:
+            return set()
+        return {c for c in b.get("chars", []) if self.chars.get(c, {}).get("guest")}
 
     def _positions(self, chars, kind, block_kind=""):
         n = len(chars)
@@ -692,7 +737,8 @@ class Episode:
             except Exception as e:               # a picture that fails to draw never stops the episode
                 print(f"[moments] '{ln['moment']}' could not be drawn ({e}) - showing the scene instead")
                 ln["moment"] = None                  # don't try this picture again for the rest of the line
-        bg, fg = self._bg(b["set"], b["time"], b.get("hour"), b.get("minute"))
+        bedded = self._bedded(b)
+        bg, fg = self._bg(b["set"], b["time"], b.get("hour"), b.get("minute"), no_bed=bool(bedded))
         f = bg.copy()
         lt = t - b["start"]
         speaker = ln["who"] if ln else None
@@ -711,6 +757,11 @@ class Episode:
                 if talking:
                     k = int((t - ln["start"]) * self.fps)
                     mouth = int(ln["mouth"][min(k, len(ln["mouth"]) - 1)])
+                if c in bedded:                        # owner rule: a patient in bed sits up in it, never stands on it
+                    tx = pos.get(speaker, (W / 2, 0))[0] if speaker and speaker != c and speaker in pos else x - 400
+                    clinical.patient_in_scene(f, self.chars[c]["spec"], int(min(max(x, 520), W - 520)), t, expr, mouth,
+                                              max(-1.0, min(1.0, (tx - x) / 500)))
+                    continue
                 if ln and ln.get("style") == "thought" and speaker == c:
                     mouth = 0
                 blink = ((t + idx * 1.3) % 3.7) < 0.13
@@ -809,6 +860,13 @@ class Episode:
                                   0, False)
                 bx = min(max(mx - tip[0], 20), W - img.shape[1] - 20)
                 by = max(my - tip[1] - 30, 70)
+                if ln["who"] in self._bedded(b):       # patient in bed: bubble beside the head, tail pointing at the mouth
+                    right = mx + 120 + img.shape[1] < W - 20
+                    img, tip = bubble(text, shown, ln.get("style", "say"), _tag(c["name"]), c.get("color", "#b3202b"),
+                                      int((-1 if right else 1) * (img.shape[1] / 2 - 70)), False)
+                    tx, ty = mx + (70 if right else -70), clinical.BED_TOP + 70 - int((puppet.OY + 600) * 0.84) + 250
+                    bx, by = tx - tip[0], max(10, ty - tip[1])
+                bx, by = self._clear_faces(b, pos, M, bx, by, img.shape[1], img.shape[0], mx)
                 paste(f, img, bx, by)
         return f
 

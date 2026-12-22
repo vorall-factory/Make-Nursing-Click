@@ -287,10 +287,11 @@ def _to_rgba(surf, w, h):
 
 
 # ================================================================== patients
-def patient_spec(seed: int, child: bool = False, elder: bool = False) -> dict:
+def patient_spec(seed: int, child: bool = False, elder: bool = False, male: bool | None = None) -> dict:
     """A fictional patient in a hospital gown and non-skid socks; older adults get gray or white hair, often glasses."""
     r = random.Random(seed)
-    male = r.random() < 0.5
+    coin = r.random() < 0.5
+    male = coin if male is None else male
     hair = r.choice(["fade", "buzz", "waves", "curly"] if male else ["bun", "curly", "afro", "long", "ponytail", "bob"])
     if elder:
         hair = r.choice(["buzz", "waves", "bald"] if male else ["bun", "curly", "bob"])
@@ -326,12 +327,13 @@ def _sick_look(name: str, text: str) -> tuple[str, bool]:
     return "neutral", False
 
 
-def _patient_in_bed(spec, t, expr="neutral", height=840):
+def _patient_in_bed(spec, t, expr="neutral", height=840, mouth=0, look=None):
     """The whole patient seen from the foot of the bed (owner-approved look): back against the raised head, gown on,
     legs coming toward the viewer (foreshortened, widening toward the feet in non-skid socks). Nothing sideways.
     Returns (RGBA, hip y, hand points)."""
-    look = -0.5 if int(t / 3.0) % 3 else -1.0            # owner rule: patients look at the nurse or around, not at us
-    img, _ = puppet.render(spec, "stand", expr, 0, (t % 4.1) < 0.15, look, height)
+    if look is None:                                      # owner rule: patients look at the nurse or around, not at us
+        look = -0.5 if int(t / 3.0) % 3 else -1.0
+    img, _ = puppet.render(spec, "stand", expr, mouth, (t % 4.1) < 0.15, look, height)
     k = height / 1000.0
     cut = int((puppet.OY + 600) * k)                     # the lap: hands rest on it
     upper, lower = img[:cut], img[cut:int((puppet.OY + 1012) * k)]
@@ -361,9 +363,8 @@ def _sweat(frame, x, y, t):
 
 
 # ================================================================== the bed, seen from its foot
-def _bed_back():
+def _bed_back(x: int = BED_X):
     surf, ctx = _surface(W, H)
-    x = BED_X
     ctx.rectangle(x - 300, BED_TOP - 330, 600, 360); paint(ctx, lin(0, BED_TOP - 330, 0, BED_TOP, [(0, hx("#e4e9ee")), (1, hx("#bfc8d0"))]), INK, 5)   # headboard
     smooth(ctx, [(x - 250, BED_TOP + 20), (x - 240, BED_TOP - 260), (x + 240, BED_TOP - 260), (x + 250, BED_TOP + 20)], t=0.25)                       # raised backrest
     paint(ctx, lin(0, BED_TOP - 260, 0, BED_TOP, [(0, hx("#ffffff")), (1, hx("#dde5eb"))]), INK, 4)
@@ -377,9 +378,8 @@ def _bed_back():
     return _to_rgba(surf, W, H)
 
 
-def _bed_front():
+def _bed_front(x: int = BED_X):
     surf, ctx = _surface(W, H)
-    x = BED_X
     ctx.rectangle(x - 360, BED_NEAR, 720, 46); paint(ctx, hx("#dfe5ea"), INK, 4)                                                             # mattress edge
     ctx.rectangle(x - 380, BED_NEAR + 40, 760, 34); paint(ctx, lin(0, BED_NEAR + 40, 0, BED_NEAR + 74, [(0, hx("#c9d0d6")), (1, hx("#9aa3ab"))]), INK, 4)  # low footboard
     for lx in (x - 340, x + 320):
@@ -762,3 +762,11 @@ def register(moments_module) -> None:
 
 
 register(moments)
+
+
+def patient_in_scene(frame, spec, x: int, t: float, expr: str, mouth: int, look: float) -> None:
+    """A patient who is part of a scene, sitting up in their bed at x (bed, patient, footboard), talking if mouth > 0."""
+    _alpha_paste(frame, _bed_back(x), 0, 0)
+    body, hip_y, _ = _patient_in_bed(spec, t, expr, 840, mouth, look)
+    _alpha_paste(frame, body, x - body.shape[1] // 2, BED_TOP + 70 - hip_y)
+    _alpha_paste(frame, _bed_front(x), 0, 0)
