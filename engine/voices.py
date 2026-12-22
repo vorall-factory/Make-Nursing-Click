@@ -69,16 +69,32 @@ SAY = {
 _SAY_RE = re.compile(r"(?<![\w.])(" + "|".join(re.escape(k) for k in sorted(SAY, key=len, reverse=True)) + r")(?![\w-])")
 
 
+# "88/52" is said "88 over 52"; "101.4 F" is said "101.4 degrees Fahrenheit"
+_BP_RE = re.compile(r"(?<![\d/.])(\d{2,3})/(\d{2,3})(?![\d/%])")
+_TEMP_RE = re.compile(r"(?<![\d/])(\d{2,3}(?:\.\d)?) ?°? ?([FC])\b(?!\. ?diff)")
+
+
+def _bp(m) -> str:
+    return f"{m.group(1)} over {m.group(2)}"
+
+
+def _temp(m) -> str:
+    return f"{m.group(1)} degrees {'Fahrenheit' if m.group(2) == 'F' else 'Celsius'}"
+
+
 def _spoken(text: str) -> list[tuple[str, str]]:
     """(as written, as spoken) for every website and nursing word in the text, in order."""
     found = [(m.start(), m.group(0), say_domain(m.group(1))) for m in DOMAIN_RE.finditer(text or "")]
     found += [(m.start(), m.group(1), SAY[m.group(1)]) for m in _SAY_RE.finditer(text or "")]
+    found += [(m.start(), m.group(0), _bp(m)) for m in _BP_RE.finditer(text or "")]
+    found += [(m.start(), m.group(0), _temp(m)) for m in _TEMP_RE.finditer(text or "")]
     return [(w, s) for _, w, s in sorted(found)]
 
 
 def speakable(text: str) -> str:
     """Text as the voice should read it: websites with the word 'dot', nursing words the way nurses say them."""
     text = DOMAIN_RE.sub(lambda m: say_domain(m.group(1)), text or "")
+    text = _TEMP_RE.sub(_temp, _BP_RE.sub(_bp, text))
     return _SAY_RE.sub(lambda m: SAY[m.group(1)], text)
 
 

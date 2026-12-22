@@ -152,4 +152,7 @@ for _kind in ("person", "nurse", "doctor"):
         _m.render_custom({"background": "plain", "parts": [dict(_m.clean_spec({"parts": [{"type": _kind}]})["parts"][0], pose=_pose)]}, 1.0, {})
         _m._who = _real
         assert len(_drawn) == (0 if _pose == "lie" else 1), (_kind, _pose)
+from engine import voices as _v  # noqa: E402
+assert _v.speakable("ADPIE and SBAR: BP 88/52 mm Hg, 101.4 F (38.6 C), 24/7.") == (
+    "add pie and ess bar: BP 88 over 52 millimeters of mercury, 101.4 degrees Fahrenheit (38.6 degrees Celsius), 24/7.")
 print("[check] all good")
