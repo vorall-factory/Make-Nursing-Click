@@ -29,6 +29,18 @@ size, 16% larger than the screen, so camera zooms only ever shrink them (never s
 are drawn at 1440p; encoded at high quality (x264 medium, CRF 17). Layout numbers stay in 1920×1080 design units
 (`engine/res.py`).
 
+**Returning patients:** each patient keeps one voice, look and age for good (`bible.json`, "patients").
+
+**Gemini use:** the best model's small free limit is kept for the clinical reviews; the lite model writes the rest. A lesson
+reviewed only by the lite model waits for the best one until 14 hours before its slot, then airs with a warning email.
+
+**Real sounds (optional):** audio files in Drive, `Make Nursing Click / sounds / hospital` (or `office`, `quiet`), play softly
+under the scenes.
+
+**Make a finished video again:** run the lesson (or website) workflow with mode `normal` and its number in `remake`. It takes
+the same slot; the old video is set to private. Lessons that are public or about to air are left alone. A corrected script
+in `fixes/lesson_N.json` is used when there is one.
+
 ## Files
 - `engine/lesson.py` — classes, cast (nurses + doctors), rules, planner, case writer, clinical reviewer
 - `engine/episode.py` — timeline, cards, quiz countdowns, Your-call pauses, thumbnail, Shorts
@@ -36,12 +48,13 @@ are drawn at 1440p; encoded at high quality (x264 medium, CRF 17). Layout number
 - `engine/res.py` — the resolution: 1440p output, design units, the never-stretch headroom
 - `engine/main.py` — the run: slot, write, review, render, upload, playlists, Short, email; `--website` study day
 - `engine/practice.py` — the website practice-question PDF (written, reviewed, built)
-- `engine/comments.py`, `engine/watchdog.py` — replies and the safety checks
+- `engine/comments.py`, `engine/watchdog.py` — replies and the safety checks (lessons and the website study day)
+- `STORY_RULES.md` — the owner's show rules in plain words; `fixes/` — corrected scripts used by a remake
 
 ## Secrets (Settings → Secrets and variables → Actions) — the owner pastes the values
 `GEMINI_API_KEY` (+ optional backups `GEMINI_API_KEY_2`, `GEMINI_API_KEY_3`, each from its own Google project — when one is used up the bot uses the others), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DRIVE_REFRESH_TOKEN`, `YT_REFRESH_TOKEN`
 
 ## Runs
-`python -m engine.main --dry-run --seconds 90` (test, no upload) · `--check` (logins) · `--publish-now` · `--website` (members' study day; add `--dry-run` to test)
+`python -m engine.main --dry-run --seconds 90` (test, no upload) · `--check` (logins) · `--publish-now` · `--website` (members' study day; add `--dry-run` to test) · `--remake N`
 
 Lessons are created with AI tools for study purposes only. NCLEX® is a registered trademark of NCSBN; not affiliated.
