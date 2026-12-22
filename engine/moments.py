@@ -1184,4 +1184,4 @@ def render_custom(spec: dict, t: float, opts: dict | None = None) -> np.ndarray:
 
 # Make Nursing Click clinical pictures (insulin, IV push, glucose, BP, triage...) - show, don't tell
 from . import clinical as _clinical  # noqa: E402  (registers itself into MOMENTS / DRAW / NAMES)
-assert _clinical.CLINICAL
+_ = _clinical

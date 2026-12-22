@@ -678,3 +678,348 @@ def register(moments_module) -> None:
 
 from . import moments as _moments  # noqa: E402
 register(_moments)
+
+
+# ================================================================== FULL SCENES (owner rule)
+# OWNER RULE: real hospital environment, whole people with all limbs - never a hand or an arm floating alone.
+# Each clinical picture = the show's real hospital set + the patient (lying in bed or standing, head to toe) + the
+# nurse at the bedside, full body, + a close-up circle with the device and the numbers the line says.
+import cairocffi as _cairo  # noqa: E402
+import numpy as _np  # noqa: E402
+import random as _random  # noqa: E402
+from . import puppet as _puppet  # noqa: E402
+
+PATIENT_SKINS = ["#8d5524", "#c68642", "#e0ac69", "#f1c27d", "#5c3a1e", "#a0662f", "#6b4128", "#d9a679"]
+GOWN = ["#bcd6ea", "#c9e0d2", "#d9d2ea", "#c4d9e8"]
+
+# moment -> (set, patient: bed|stand|child|none, nurse pose, close-up drawer or None, label)
+SCENES = {
+    "insulin_pen":     ("patient_room", "bed", "stand", "pen", "Subcutaneous insulin · rotate sites"),
+    "insulin_vial":    ("med_room", "none", "clipboard", "vial", "Check the order and the units"),
+    "iv_push":         ("patient_room", "bed", "stand", "push", "IV push: right rate, then reassess"),
+    "iv_pump":         ("patient_room", "bed", "point", "pump", "Infusion rate"),
+    "glucose_check":   ("patient_room", "bed", "stand", "glucose", "Point-of-care glucose"),
+    "bp_cuff":         ("patient_room", "bed", "clipboard", "bp", "Blood pressure"),
+    "pulse_ox":        ("patient_room", "bed", "clipboard", "spo2", "Oxygen saturation"),
+    "oxygen":          ("patient_room", "bed", "point", "flow", "Nasal cannula oxygen"),
+    "lung_sounds":     ("patient_room", "stand", "stand", "steth", "Listen: compare side to side"),
+    "bleeding":        ("er_bay", "bed", "hands_up", "gauze", "Firm direct pressure · call for help"),
+    "wound_care":      ("patient_room", "bed", "clipboard", "incision", "Look: redness, drainage, edges together"),
+    "handwashing":     ("patient_room", "none", "stand", "soap", "Hand hygiene · at least 20 seconds"),
+    "ppe":             ("hallway", "none", "stand", "ppe", "Put on: gown, mask, eyes, gloves"),
+    "fall_risk":       ("patient_room", "bed", "point", "fall", "Bed low · alarm on · call light in reach"),
+    "triage":          ("er_bay", "stand", "clipboard", "acuity", "Triage: sickest first"),
+    "ambulance_bay":   ("er_bay", "bed", "clipboard", "ems", "EMS report: what, when, vitals"),
+    "newborn":         ("labor_room", "none", "stand", "baby", "Newborn check"),
+    "child_bed":       ("peds_room", "child", "stand", None, "Talk to the child, include the parent"),
+    "therapeutic_talk": ("behavioral_unit", "stand", "stand", None, "Sit at an angle · listen · open questions"),
+    "home_visit":      ("community_clinic", "stand", "clipboard", "home", "Home safety scan"),
+    "sbar":            ("nurses_station", "none", "phone", "sbar", "SBAR: situation, background, assessment, recommendation"),
+    "vaccine":         ("community_clinic", "stand", "stand", "vaccine", "IM injection · deltoid"),
+}
+BOARDS = {"pain_scale", "lab_results", "fetal_monitor", "assignment_board", "evidence"}   # full-screen charts + Marsha
+
+
+def _alpha_paste(dst, src, x, y):
+    x, y = int(round(x)), int(round(y))
+    h, w = src.shape[:2]
+    x0, y0, x1, y1 = max(0, x), max(0, y), min(dst.shape[1], x + w), min(dst.shape[0], y + h)
+    if x1 <= x0 or y1 <= y0:
+        return
+    s = src[y0 - y:y1 - y, x0 - x:x1 - x]
+    a = s[..., 3:4].astype(_np.float32) / 255.0
+    d = dst[y0:y1, x0:x1]
+    d[:] = (s[..., :3] * a + d * (1 - a)).astype(_np.uint8)
+
+
+def _surface(w, h):
+    surf = _cairo.ImageSurface(_cairo.FORMAT_ARGB32, w, h)
+    ctx = _cairo.Context(surf)
+    ctx.set_line_join(_cairo.LINE_JOIN_ROUND); ctx.set_line_cap(_cairo.LINE_CAP_ROUND)
+    return surf, ctx
+
+
+def _to_rgba(surf, w, h):
+    surf.flush()
+    a = _np.ndarray((h, w, 4), _np.uint8, surf.get_data(), strides=(surf.get_stride(), 4, 1)).copy()
+    rgb = a[..., [2, 1, 0]].astype(_np.float32)
+    al = a[..., 3:4].astype(_np.float32)
+    rgb = _np.where(al > 0, rgb * 255.0 / _np.maximum(al, 1), 0)      # un-premultiply
+    return _np.concatenate([_np.clip(rgb, 0, 255).astype(_np.uint8), a[..., 3:4]], axis=2)
+
+
+def patient_spec(seed: int, child: bool = False) -> dict:
+    r = _random.Random(seed)
+    male = r.random() < 0.5
+    return {"name": "Patient", "build": "slim" if child else ("male" if male else r.choice(["curvy", "slim"])),
+            "skin": r.choice(PATIENT_SKINS), "hair": r.choice(["fade", "buzz", "waves", "curly"] if male else ["bun", "curly", "afro", "long", "ponytail", "bob"]),
+            "hair_color": r.choice(["#1d120c", "#3b2416", "#6b4a2b", "#8a8a8a", "#2a1a12"]), "outfit": "casual",
+            "top": r.choice(GOWN), "bottom": r.choice(GOWN), "shoes": "#e9e4da", "extras": []}
+
+
+# ------------------------------------------------------------------ the bed (foreground, so the whole patient lies on it)
+def _bed_layer(t):
+    w, h = W, H
+    surf, ctx = _surface(w, h)
+    x, y, bw = 260, 640, 1000
+    ctx.rectangle(x - 40, y - 260, 46, 420); paint(ctx, lin(0, y - 260, 0, y + 160, [(0, hx("#d7dde3")), (1, hx("#aeb7c0"))]), INK, 4)
+    ctx.rectangle(x + bw - 6, y - 120, 40, 280); paint(ctx, lin(0, y - 120, 0, y + 160, [(0, hx("#d7dde3")), (1, hx("#aeb7c0"))]), INK, 4)
+    ctx.rectangle(x, y + 70, bw, 46); paint(ctx, hx("#bcc5cd"), INK, 4)                                  # frame
+    for lx in (x + 40, x + bw - 70):
+        ctx.rectangle(lx, y + 116, 26, 190); paint(ctx, hx("#9aa3ab"), INK, 3)
+        ctx.arc(lx + 13, y + 312, 22, 0, 6.3); paint(ctx, hx("#2e2e32"), INK, 3)
+    ctx.rectangle(x, y - 4, bw, 78); paint(ctx, lin(0, y - 4, 0, y + 74, [(0, hx("#ffffff")), (1, hx("#dfe6ec"))]), INK, 4)   # mattress
+    ellipse(ctx, x + 120, y - 10, 110, 40); paint(ctx, hx("#ffffff"), INK, 3)                            # pillow
+    return _to_rgba(surf, w, h), (x, y, bw)
+
+
+def _rail_layer():
+    surf, ctx = _surface(W, H)
+    x, y = 640, 600
+    ctx.rectangle(x, y, 420, 18); paint(ctx, hx("#c9d0d6", 0.95), INK, 3)                                # side rail (half, lowered)
+    for k in range(4):
+        ctx.rectangle(x + 20 + k * 120, y + 18, 12, 70); paint(ctx, hx("#c9d0d6", 0.95), INK, 2)
+    ctx.rectangle(x, y + 88, 420, 16); paint(ctx, hx("#c9d0d6", 0.95), INK, 3)
+    return _to_rgba(surf, W, H)
+
+
+def _lying(spec, t):
+    """The whole patient lying on the bed: head on the pillow (left), arms at the sides, legs straight."""
+    img, _ = _puppet.render(spec, "stand", "neutral", 0, (t % 4.1) < 0.15, 0.0, 760)
+    img = _np.ascontiguousarray(_np.rot90(img, 1))          # head to the left
+    al = img[..., 3] > 10
+    ys, xs = _np.where(al)
+    return img[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
+# ------------------------------------------------------------------ close-ups (device and numbers only)
+def _ring(ctx, r):
+    ctx.new_path(); ctx.arc(r, r, r - 8, 0, 6.3); stroke(ctx, hx("#ffffff"), 14)
+    ctx.new_path(); ctx.arc(r, r, r - 8, 0, 6.3); stroke(ctx, TEAL, 6)
+
+
+def _dev_screen(ctx, cx, cy, w, h, title, value, unit, col=MINT):
+    ctx.rectangle(cx - w / 2 - 16, cy - h / 2 - 16, w + 32, h + 32); paint(ctx, lin(0, cy - h, 0, cy + h, [(0, hx("#4b5a66")), (1, hx("#2c3640"))]), INK, 5)
+    ctx.rectangle(cx - w / 2, cy - h / 2, w, h); paint(ctx, hx("#0c1a20"))
+    _text(ctx, title, cx, cy - h * 0.26, h * 0.13, hx("#9fb8c2"))
+    _text(ctx, value, cx, cy + h * 0.16, h * 0.36, col)
+    _text(ctx, unit, cx, cy + h * 0.38, h * 0.11, hx("#9fb8c2"), bold=False)
+
+
+def _closeup(kind, t, text, r=250):
+    s = 2 * r
+    surf, ctx = _surface(s, s)
+    ctx.save(); ctx.arc(r, r, r - 10, 0, 6.3); ctx.clip()
+    ctx.rectangle(0, 0, s, s); paint(ctx, lin(0, 0, 0, s, [(0, hx("#f4f8f9")), (1, hx("#dbe7ea"))]))
+    c = r
+    if kind == "glucose":
+        v = _glucose(text)
+        col = CORAL if int(v) < 70 or int(v) > 250 else DEEP
+        ctx.rectangle(c - 120, c - 170, 240, 340); paint(ctx, lin(0, 0, 0, s, [(0, hx("#4b5a66")), (1, hx("#2c3640"))]), INK, 5)
+        ctx.rectangle(c - 95, c - 140, 190, 150); paint(ctx, hx("#d7f3e8"))
+        _text(ctx, v if t > 1.0 else "...", c, c - 50, 80, col); _text(ctx, "mg/dL", c, c - 4, 26, DEEP, bold=False)
+        ctx.rectangle(c - 20, c + 170, 40, 70); paint(ctx, hx("#ffffff"), INK, 3)
+        for k in (-1, 1):
+            ctx.arc(c + k * 50, c + 90, 26, 0, 6.3); paint(ctx, hx("#7f8f9a"), INK, 3)
+    elif kind == "bp":
+        _dev_screen(ctx, c, c - 20, 330, 220, "NIBP", _bp(text) if t > 1.2 else "---", "mmHg")
+        _text(ctx, f"HR {_hr(text)}", c, c + 150, 40, DEEP)
+    elif kind == "spo2":
+        v = _spo2(text)
+        col = MINT if int(v) >= 94 else (hx("#f2c94c") if int(v) >= 90 else CORAL)
+        _dev_screen(ctx, c, c - 20, 320, 220, "SpO2", f"{v}%", "pulse ox", col)
+        _ecg(ctx, c - 160, c + 110, 320, 80, t, TEAL)
+    elif kind == "pump":
+        rate = _num(text, r"(\d{1,4})\s*(?:ml|mL)\s*(?:/|an?|per)\s*h", "125")
+        _dev_screen(ctx, c, c - 30, 330, 220, "RATE", rate, "mL/hr")
+        for k, col in enumerate(("#27ae60", "#f2c94c", "#e74c3c")):
+            ctx.rectangle(c - 150 + k * 110, c + 120, 80, 50); paint(ctx, hx(col), INK, 3)
+    elif kind == "pen":
+        units = max(0, int(10 - t * 3))
+        ctx.save(); ctx.translate(c, c); ctx.rotate(-0.5)
+        ctx.rectangle(-200, -40, 360, 80); paint(ctx, lin(0, -40, 0, 40, [(0, hx("#d9f1ff")), (1, hx("#7fb9de"))]), INK, 4)
+        ctx.rectangle(160, -46, 70, 92); paint(ctx, hx("#f08a24"), INK, 4)
+        ctx.rectangle(60, -30, 80, 60); paint(ctx, hx("#ffffff"), INK, 2)
+        _text(ctx, str(units), 100, 18, 44, INK)
+        ctx.rectangle(-236, -5, 36, 10); paint(ctx, hx("#c9ced3"))
+        ctx.restore()
+        _text(ctx, "units", c, c + 170, 34, DEEP, bold=False)
+    elif kind in ("vial", "push", "vaccine"):
+        pull = min(1.0, t / 2.5)
+        if kind != "push":
+            ctx.rectangle(c - 170, c - 190, 140, 190); paint(ctx, hx("#eaf6ff", 0.9), INK, 4)
+            ctx.rectangle(c - 150, c - 230, 100, 44); paint(ctx, hx("#f08a24"), INK, 3)
+            _text(ctx, "VACCINE" if kind == "vaccine" else "INSULIN", c - 100, c - 90, 24, hx("#1d4f6e"))
+        ctx.save(); ctx.translate(c + 40, c - 160)
+        ctx.rectangle(-28, 0, 56, 300); paint(ctx, hx("#f4fbff", 0.95), INK, 4)
+        for k in range(10):
+            ctx.new_path(); ctx.move_to(-28, 20 + k * 28); ctx.line_to(-28 + (20 if k % 5 == 0 else 10), 20 + k * 28); stroke(ctx, INK, 2)
+        fill = (1 - pull) if kind == "push" else pull
+        ctx.rectangle(-24, 4, 48, 30 + fill * 200); paint(ctx, hx("#cdeaff", 0.85))
+        ctx.rectangle(-38, 34 + fill * 200, 76, 16); paint(ctx, hx("#3a3a40"))
+        ctx.rectangle(-8, 50 + fill * 200, 16, 240); paint(ctx, hx("#e0e4e8"), INK, 3)
+        ctx.rectangle(-3, -40, 6, 42); paint(ctx, hx("#c9ced3"))
+        ctx.restore()
+        if kind == "push":
+            _wall_clock(ctx, c - 120, c - 40, 80, 10, int(t * 5) % 60, spin=0.0)
+            _text(ctx, "slow push", c - 120, c + 90, 30, DEEP)
+    elif kind == "flow":
+        lpm = _num(text, r"(\d{1,2})\s*(?:l|liters?)\b", "2")
+        ctx.rectangle(c - 60, c - 190, 120, 340); paint(ctx, hx("#e9eef2"), INK, 5)
+        ctx.rectangle(c - 30, c - 160, 60, 220); paint(ctx, hx("#d7f0ff", 0.8), INK, 3)
+        ctx.arc(c, c + 50 - min(10, int(lpm)) * 20, 18, 0, 6.3); paint(ctx, hx("#27ae60"), INK, 2)
+        for k in range(3):
+            ellipse(ctx, c - 20 + k * 20, c + 120 - ((t * 60 + k * 30) % 50), 6, 6); paint(ctx, hx("#bfe8ff"))
+        _text(ctx, f"{lpm} L/min", c, c + 210, 40, DEEP)
+    elif kind == "steth":
+        for rr in range(3):
+            rad = 40 + ((t * 70 + rr * 40) % 140)
+            ctx.new_path(); ctx.arc(c, c, rad, 0, 6.3); stroke(ctx, TEAL[:3] + (max(0.0, 1 - rad / 180),), 5)
+        ctx.arc(c, c, 70, 0, 6.3); paint(ctx, hx("#d3dae0"), hx("#4a5560"), 8)
+        ctx.arc(c, c, 34, 0, 6.3); paint(ctx, hx("#9aa4ad"))
+        ctx.new_path(); ctx.move_to(c + 50, c - 50); ctx.curve_to(c + 140, c - 150, c + 200, c - 200, c + 300, c - 260); stroke(ctx, hx("#1d2733"), 16)
+    elif kind == "gauze":
+        ctx.rectangle(c - 160, c - 110, 320, 220); paint(ctx, hx("#ffffff"), INK, 4)
+        sp = min(1.0, 0.35 + t * 0.12)
+        ellipse(ctx, c, c, 110 * sp, 70 * sp, 0.2); paint(ctx, BLOOD[:3] + (0.75,))
+        for k in range(3):
+            x = c - 110 + k * 110
+            poly(ctx, [(x - 14, c - 230), (x + 14, c - 230), (x + 14, c - 160), (x + 30, c - 160), (x, c - 120), (x - 30, c - 160), (x - 14, c - 160)])
+            paint(ctx, CORAL, INK, 2)
+    elif kind == "incision":
+        ctx.rectangle(c - 200, c - 90, 400, 180); paint(ctx, hx("#ffffff"), INK, 4)
+        ctx.new_path(); ctx.move_to(c - 150, c); ctx.curve_to(c - 50, c - 20, c + 50, c - 20, c + 150, c); stroke(ctx, hx("#c98a8a"), 9)
+        for k in range(7):
+            ctx.rectangle(c - 135 + k * 45 - 4, c - 30, 8, 44); paint(ctx, hx("#9aa3ab"), INK, 1.5)
+        _text(ctx, "redness? drainage?", c, c + 140, 28, DEEP)
+    elif kind == "soap":
+        for k in range(16):
+            a = k * 2.3 + t
+            ellipse(ctx, c + math.cos(a) * 140, c + math.sin(a * 1.3) * 110, 18 + (k % 3) * 8, 18 + (k % 3) * 8)
+            paint(ctx, hx("#ffffff", 0.9), hx("#9fcbe6"), 3)
+        _text(ctx, f"{min(20, int(t * 4))}s", c, c + 30, 110, DEEP)
+    elif kind == "ppe":
+        for i, (lab, col) in enumerate((("GOWN", "#f2e6a8"), ("MASK", "#bfe4ff"), ("EYES", "#e6f2f8"), ("GLOVES", "#8fb7ff"))):
+            y = c - 170 + i * 95
+            on = t > i * 0.6
+            ctx.arc(c - 150, y + 30, 28, 0, 6.3); paint(ctx, TEAL if on else hx("#c9d6da"))
+            _text(ctx, str(i + 1), c - 150, y + 44, 34, hx("#ffffff"))
+            ctx.rectangle(c - 100, y + 4, 260, 56); paint(ctx, hx(col), INK, 3)
+            _text(ctx, lab, c + 30, y + 46, 34, DEEP)
+    elif kind == "fall":
+        for i, lab in enumerate(("BED LOW", "ALARM ON", "CALL LIGHT", "NON-SKID SOCKS")):
+            y = c - 150 + i * 90
+            ctx.rectangle(c - 190, y, 380, 66); paint(ctx, hx("#f2c94c") if t > i * 0.5 else hx("#eee7c8"), INK, 3)
+            _text(ctx, lab, c, y + 46, 34, INK)
+    elif kind == "acuity":
+        level = _num(text, r"(?:esi|level|acuity)\s*(\d)", "2")
+        cols = {"1": "#c0392b", "2": "#e67e22", "3": "#f2c94c", "4": "#27ae60", "5": "#2b6cb0"}
+        for i in range(5):
+            on = str(i + 1) == level
+            ctx.rectangle(c - 170 + i * 70, c - 170, 60, 60); paint(ctx, hx(cols[str(i + 1)], 1.0 if on else 0.3), INK, 4 if on else 2)
+            _text(ctx, str(i + 1), c - 140 + i * 70, c - 124, 36, hx("#ffffff"))
+        for i, lab in enumerate(("Airway", "Breathing", "Circulation", "Mental status")):
+            y = c - 40 + i * 62
+            ctx.rectangle(c - 170, y - 30, 40, 40); paint(ctx, hx("#ffffff"), INK, 3)
+            if t > 0.6 + i * 0.6:
+                ctx.new_path(); ctx.move_to(c - 164, y - 12); ctx.line_to(c - 152, y); ctx.line_to(c - 132, y - 26); stroke(ctx, hx("#27ae60"), 6)
+            _text(ctx, lab, c - 110, y, 34, INK, center=False)
+    elif kind == "ems":
+        for i, lab in enumerate(("What happened", "When it started", "Vitals en route", "What was given")):
+            y = c - 150 + i * 85
+            ctx.rectangle(c - 200, y, 400, 64); paint(ctx, hx("#ffffff"), TEAL if t > i * 0.6 else hx("#c9d6da"), 4)
+            _text(ctx, lab, c, y + 44, 32, DEEP)
+    elif kind == "baby":
+        breath = math.sin(t * 3) * 5
+        smooth(ctx, [(c - 160, c + 80), (c - 150, c - 60), (c + 180, c - 60), (c + 190, c + 80)], t=0.3); paint(ctx, hx("#eaf6ff", 0.8), INK, 4)
+        smooth(ctx, [(c - 70, c + 50), (c - 40, c - 40 - breath), (c + 150, c - 40 - breath), (c + 160, c + 50)], t=0.6)
+        paint(ctx, lin(0, c - 40, 0, c + 50, [(0, hx("#ffd6e2")), (1, hx("#f4b6c8"))]), INK, 4)
+        ellipse(ctx, c - 100, c - 10, 60, 55); paint(ctx, hx("#c68642"), INK, 4)
+        smooth(ctx, [(c - 160, c - 25), (c - 135, c - 70), (c - 65, c - 72), (c - 40, c - 25), (c - 100, c - 40)], t=0.6); paint(ctx, hx("#8fc3ea"), INK, 3)
+        for ex in (c - 120, c - 85):
+            ctx.new_path(); ctx.arc(ex, c - 2, 7, 0.2, math.pi - 0.2); stroke(ctx, INK, 3)
+        _text(ctx, "color · breathing", c, c + 160, 30, DEEP)
+    elif kind == "home":
+        for i, lab in enumerate(("Throw rugs", "Cords on the floor", "Pills sorted right?", "Stairs and lighting")):
+            y = c - 150 + i * 85
+            ctx.rectangle(c - 200, y, 400, 64); paint(ctx, hx("#ffffff"), CORAL if int(t / 1.2) % 4 == i else hx("#c9d6da"), 4)
+            _text(ctx, lab, c, y + 44, 32, DEEP)
+    elif kind == "sbar":
+        for i, (k, lab) in enumerate((("S", "Situation"), ("B", "Background"), ("A", "Assessment"), ("R", "Recommendation"))):
+            y = c - 160 + i * 88
+            on = int(t / 1.2) % 4 == i
+            ctx.arc(c - 160, y + 32, 30, 0, 6.3); paint(ctx, CORAL if on else hx("#c9d6da"))
+            _text(ctx, k, c - 160, y + 48, 36, hx("#ffffff"))
+            _text(ctx, lab, c - 115, y + 44, 31, DEEP if on else hx("#6b7f86"), center=False)
+    ctx.restore()
+    _ring(ctx, r)
+    return _to_rgba(surf, s, s)
+
+
+def _label(frame, text):
+    surf, ctx = _surface(W, 120)
+    _label_card(ctx, text, W / 2, 80)
+    _alpha_paste(frame, _to_rgba(surf, W, 120), 0, H - 150)
+
+
+def compose(name: str, t: float, opts: dict, bg: _np.ndarray, nurse: dict) -> _np.ndarray:
+    """A clinical scene: the real set, the whole patient and the whole nurse, and the close-up circle."""
+    text = opts.get("text") or opts.get("said") or ""
+    seed = int(opts.get("seed", 0))
+    f = bg.copy()
+    if name in BOARDS:                                   # chart on screen + Marsha beside it, full body
+        f = render_board(name, t, opts)
+        img, an = _puppet.render(nurse, "point", "neutral", 0, (t % 3.7) < 0.12, -0.6, 760, flip=True)
+        _alpha_paste(f, img, 1700 - an["feet"][0], 1090 - an["feet"][1])
+        return f
+    set_id, pmode, pose, kind, label = SCENES[name]
+    if pmode == "bed":
+        bed, (bx, by, bw) = _bed_layer(t)
+        _alpha_paste(f, bed, 0, 0)
+        body = _lying(patient_spec(seed), t)
+        _alpha_paste(f, body, bx + 30, by - body.shape[0] + 18)
+        target = (bx + 420, by - body.shape[0] // 2)
+        _alpha_paste(f, _rail_layer(), 0, 0)
+        nx = 1430
+    elif pmode in ("stand", "child"):
+        img, an = _puppet.render(patient_spec(seed, pmode == "child"), "stand", "neutral", 0, (t % 4.3) < 0.14, 0.4,
+                                 560 if pmode == "child" else 800)
+        px = 700
+        _alpha_paste(f, img, px - an["feet"][0], 1050 - an["feet"][1])
+        target = (px, 1050 - an["feet"][1] + img.shape[0] * 0.35)
+        nx = 1250
+    else:
+        target, nx = None, 960
+    img, an = _puppet.render(nurse, pose, "neutral", 0, (t % 3.3) < 0.12, -0.5 if pmode != "none" else 0.0, 820, flip=pmode != "none")
+    _alpha_paste(f, img, nx - an["feet"][0], 1060 - an["feet"][1])
+    if kind:
+        cu = _closeup(kind, t, text)
+        cx, cy = (60, 60) if pmode != "none" else (1340, 90)
+        if target:
+            surf, ctx = _surface(W, H)
+            ctx.new_path(); ctx.move_to(cx + 250, cy + 250); ctx.line_to(*target); stroke(ctx, hx("#ffffff", 0.9), 6)
+            ctx.arc(target[0], target[1], 14, 0, 6.3); paint(ctx, hx("#ffffff", 0.9), TEAL, 4)
+            _alpha_paste(f, _to_rgba(surf, W, H), 0, 0)
+        _alpha_paste(f, cu, cx, cy)
+    _label(f, label)
+    return f
+
+
+def render_board(name, t, opts):
+    """The chart drawn full size, then shrunk to 86% on the left so Marsha has room on the right."""
+    surf = _cairo.ImageSurface(_cairo.FORMAT_RGB24, W, H)
+    ctx = _cairo.Context(surf)
+    ctx.set_line_join(_cairo.LINE_JOIN_ROUND); ctx.set_line_cap(_cairo.LINE_CAP_ROUND)
+    o = {"time": "day", "skin": "#8d5524", "text": ""}
+    o.update(opts)
+    DRAW[name](ctx, t, o)
+    surf.flush()
+    a = _np.ndarray((H, W, 4), _np.uint8, surf.get_data(), strides=(surf.get_stride(), 4, 1))
+    full = _np.ascontiguousarray(a[..., [2, 1, 0]])
+    import cv2
+    k = 0.86
+    small = cv2.resize(full, (int(W * k), int(H * k)), interpolation=cv2.INTER_AREA)
+    out = _np.empty_like(full)
+    out[:] = full[4, 4]
+    out[(H - small.shape[0]) // 2:(H - small.shape[0]) // 2 + small.shape[0], 30:30 + small.shape[1]] = small
+    return out

@@ -21,7 +21,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from . import moments, puppet, sets, sound, voices
+from . import clinical, moments, puppet, sets, sound, voices
 from .story import NARRATOR, parse_clock
 from .lesson import CLASSES
 
@@ -636,7 +636,17 @@ class Episode:
                 "scrubs": host.get("top", "#5b8fd6"), "text": ln["text"] if ln.get("who") != NARRATOR else "",
                 "caller": ln.get("caller"), "seed": k, "hospital": (self.hospital or "").upper()}
         lt = max(0.0, t - ln["start"] + 0.2)
-        if ln["moment"].startswith("pic:"):
+        if ln["moment"] in clinical.SCENES or ln["moment"] in clinical.BOARDS:
+            # OWNER RULE: real hospital, whole people - the case's own nurse and patient in the show's set
+            set_id = clinical.SCENES.get(ln["moment"], ("teaching_room",))[0]
+            bg, _ = self._bg(set_id if set_id in self.sets else b.get("set"), b.get("time", "day"), b.get("hour"), b.get("minute"))
+            nurse_id = next((c for c in (b.get("chars") or []) if c in self.chars and not c.startswith("dr_")), "marsha")
+            if ln["moment"] in clinical.BOARDS:
+                nurse_id = "marsha"
+            opts["seed"] = int(b.get("start", 0) * 10)          # the same patient through the whole case
+            opts["said"] = ln["text"]
+            f = clinical.compose(ln["moment"], lt, opts, bg, self.chars.get(nurse_id, self.chars.get("marsha"))["spec"])
+        elif ln["moment"].startswith("pic:"):
             f = moments.render_custom(self.b["pictures"][ln["moment"][4:]]["spec"], lt, opts)
         else:
             f = moments.render(ln["moment"], lt, opts)
