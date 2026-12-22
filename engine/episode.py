@@ -639,7 +639,13 @@ class Episode:
         if ln["moment"] in clinical.SCENES or ln["moment"] in clinical.BOARDS:
             # OWNER RULE: real hospital, whole people - the case's own nurse and patient in the show's set
             set_id = clinical.SCENES.get(ln["moment"], ("teaching_room",))[0]
-            bg, _ = self._bg(set_id if set_id in self.sets else b.get("set"), b.get("time", "day"), b.get("hour"), b.get("minute"))
+            sid = set_id if set_id in self.sets else b.get("set")
+            if clinical.SCENES.get(ln["moment"], ("", ""))[1] == "bed" and sid in self.sets:   # one bed only: the clinical one
+                spec = dict(self.sets[sid]["spec"], time=b.get("time", "day"), id=sid + "_nobed")
+                spec["back"] = [p for p in spec.get("back", []) if p != "bed"]
+                bg, _ = sets.render(spec, self.hospital)
+            else:
+                bg, _ = self._bg(sid, b.get("time", "day"), b.get("hour"), b.get("minute"))
             nurse_id = next((c for c in (b.get("chars") or []) if c in self.chars and not c.startswith("dr_")), "marsha")
             if ln["moment"] in clinical.BOARDS:
                 nurse_id = "marsha"

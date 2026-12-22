@@ -128,7 +128,7 @@ FIXED_SETS = [
     {"id": "peds_room", "name": "Pediatric room", "ambience": "hospital",
      "spec": {"kind": "hospital", "wall": "#e5f1e1", "trim": "#9cc08f", "floor": "tile", "light": "warm",
               "window": "trees", "back": ["bed", "painting", "ivpole", "plants"], "left": ["curtain"], "right": ["art"], "front": "none"}},
-    {"id": "behavioral_unit", "name": "Behavioral health unit", "ambience": "quiet",
+    {"id": "behavioral_unit", "name": "Behavioral health unit", "ambience": "hospital",
      "spec": {"kind": "room", "wall": "#e9e6dc", "trim": "#a99f84", "floor": "carpet", "light": "warm",
               "window": "trees", "back": ["couch", "plants", "window_big", "painting"], "left": [], "right": [], "front": "none"}},
     {"id": "community_clinic", "name": "Community health clinic", "ambience": "office",

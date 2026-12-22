@@ -76,10 +76,21 @@ def ambience(kind: str, dur: float, seed: int = 0) -> np.ndarray:
         out += (np.sin(2 * np.pi * 60 * np.arange(n) / SR) * 0.004).astype(np.float32)    # lights hum
         out += (_bp(noise(dur, seed + 1), 200, 900) * 0.010).astype(np.float32)           # ventilation
         if kind == "hospital":
-            t = rng.uniform(0, 1.2)
-            while t < dur:                                    # distant monitor beeps
-                place(out, tone(988, 0.09, 0.025), t)
-                t += 1.05
+            # OWNER RULE: every hospital scene has the bedside monitor - a steady heartbeat beep (~72/min),
+            # plus a second monitor down the hall and the odd IV-pump chirp
+            hr = rng.uniform(0.78, 0.9)
+            t = rng.uniform(0, 0.8)
+            while t < dur:
+                place(out, tone(988, 0.075, 0.06), t)
+                t += hr
+            t = rng.uniform(0, 1.5)
+            while t < dur:
+                place(out, tone(880, 0.06, 0.018), t)
+                t += 1.13
+            t = rng.uniform(8, 20)
+            while t < dur:
+                place(out, tone(1320, 0.05, 0.03), t); place(out, tone(1320, 0.05, 0.03), t + 0.12)
+                t += rng.uniform(25, 50)
             t = rng.uniform(4, 10)
             while t < dur:                                    # far-off page chime + murmur
                 place(out, tone(784, 0.35, 0.03, "bell"), t); place(out, tone(622, 0.5, 0.03, "bell"), t + 0.35)

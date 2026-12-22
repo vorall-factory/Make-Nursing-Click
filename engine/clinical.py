@@ -690,7 +690,7 @@ import random as _random  # noqa: E402
 from . import puppet as _puppet  # noqa: E402
 
 PATIENT_SKINS = ["#8d5524", "#c68642", "#e0ac69", "#f1c27d", "#5c3a1e", "#a0662f", "#6b4128", "#d9a679"]
-GOWN = ["#bcd6ea", "#c9e0d2", "#d9d2ea", "#c4d9e8"]
+GOWN = ["#a9c8e4", "#b7d6c6", "#a7c3dc", "#c2cfe0"]      # real gown blues/greens
 
 # moment -> (set, patient: bed|stand|child|none, nurse pose, close-up drawer or None, label)
 SCENES = {
@@ -753,59 +753,137 @@ def patient_spec(seed: int, child: bool = False) -> dict:
     male = r.random() < 0.5
     return {"name": "Patient", "build": "slim" if child else ("male" if male else r.choice(["curvy", "slim"])),
             "skin": r.choice(PATIENT_SKINS), "hair": r.choice(["fade", "buzz", "waves", "curly"] if male else ["bun", "curly", "afro", "long", "ponytail", "bob"]),
-            "hair_color": r.choice(["#1d120c", "#3b2416", "#6b4a2b", "#8a8a8a", "#2a1a12"]), "outfit": "casual",
-            "top": r.choice(GOWN), "bottom": r.choice(["#7d93a8", "#8a9a8c", "#9087a6", "#6f8597"]), "shoes": "#e9e4da", "extras": []}
+            "hair_color": r.choice(["#1d120c", "#3b2416", "#6b4a2b", "#8a8a8a", "#2a1a12"]), "outfit": "gown",
+            "top": r.choice(GOWN), "bottom": r.choice(["#7d93a8", "#8a9a8c", "#9087a6", "#6f8597"]), "shoes": "#f2d35a", "shoe_kind": "socks", "extras": []}
 
 
-# ------------------------------------------------------------------ the bed (foreground, so the whole patient lies on it)
-def _bed_layer(t, x=700, y=700, bw=900):
-    w, h = W, H
-    surf, ctx = _surface(w, h)
-    ctx.rectangle(x - 40, y - 260, 46, 420); paint(ctx, lin(0, y - 260, 0, y + 160, [(0, hx("#d7dde3")), (1, hx("#aeb7c0"))]), INK, 4)
-    ctx.rectangle(x + bw - 6, y - 120, 40, 280); paint(ctx, lin(0, y - 120, 0, y + 160, [(0, hx("#d7dde3")), (1, hx("#aeb7c0"))]), INK, 4)
-    ctx.rectangle(x, y + 70, bw, 46); paint(ctx, hx("#bcc5cd"), INK, 4)                                  # frame
-    for lx in (x + 40, x + bw - 70):
-        ctx.rectangle(lx, y + 116, 26, 190); paint(ctx, hx("#9aa3ab"), INK, 3)
-        ctx.arc(lx + 13, y + 312, 22, 0, 6.3); paint(ctx, hx("#2e2e32"), INK, 3)
-    ctx.rectangle(x, y - 4, bw, 78); paint(ctx, lin(0, y - 4, 0, y + 74, [(0, hx("#ffffff")), (1, hx("#dfe6ec"))]), INK, 4)   # mattress
-    poly(ctx, [(x + 10, y + 4), (x + 170, y + 4), (x + 70, y - 380), (x - 30, y - 360)])                  # raised head of the bed
-    paint(ctx, lin(0, y - 330, 0, y, [(0, hx("#ffffff")), (1, hx("#dfe6ec"))]), INK, 4)
-    ellipse(ctx, x + 50, y - 290, 64, 105, 0.25); paint(ctx, hx("#ffffff"), INK, 3)                       # pillow behind the back
-    return _to_rgba(surf, w, h), (x, y, bw)
+# ------------------------------------------------------------------ the bed, seen from its foot (owner rule: no impossible pose)
+# The head of the bed is against the back wall and raised; the patient sits with their back against it, facing the
+# viewer, legs stretched toward us along the mattress, feet (non-skid socks) near the footboard. Nothing is turned
+# sideways or cut: the legs are only foreshortened, the way a camera at the foot of the bed sees them.
+BED_X, BED_TOP, BED_NEAR = 1060, 560, 900          # centre, far edge of the mattress, near edge (footboard)
 
 
-def _rail_layer():
+def _bed_back():
     surf, ctx = _surface(W, H)
-    x, y = 640, 600
-    ctx.rectangle(x, y, 420, 18); paint(ctx, hx("#c9d0d6", 0.95), INK, 3)                                # side rail (half, lowered)
-    for k in range(4):
-        ctx.rectangle(x + 20 + k * 120, y + 18, 12, 70); paint(ctx, hx("#c9d0d6", 0.95), INK, 2)
-    ctx.rectangle(x, y + 88, 420, 16); paint(ctx, hx("#c9d0d6", 0.95), INK, 3)
+    x = BED_X
+    ctx.rectangle(x - 300, BED_TOP - 330, 600, 360); paint(ctx, lin(0, BED_TOP - 330, 0, BED_TOP, [(0, hx("#e4e9ee")), (1, hx("#bfc8d0"))]), INK, 5)   # headboard
+    smooth(ctx, [(x - 250, BED_TOP + 20), (x - 240, BED_TOP - 260), (x + 240, BED_TOP - 260), (x + 250, BED_TOP + 20)], t=0.25)                       # raised backrest
+    paint(ctx, lin(0, BED_TOP - 260, 0, BED_TOP, [(0, hx("#ffffff")), (1, hx("#dde5eb"))]), INK, 4)
+    smooth(ctx, [(x - 150, BED_TOP - 40), (x - 140, BED_TOP - 150), (x + 140, BED_TOP - 150), (x + 150, BED_TOP - 40)], t=0.5)          # pillow behind the back
+    paint(ctx, lin(0, BED_TOP - 150, 0, BED_TOP - 40, [(0, hx("#ffffff")), (1, hx("#e6ecf0"))]), INK, 3)
+    poly(ctx, [(x - 270, BED_TOP), (x + 270, BED_TOP), (x + 360, BED_NEAR), (x - 360, BED_NEAR)])                                            # mattress top
+    paint(ctx, lin(0, BED_TOP, 0, BED_NEAR, [(0, hx("#f4f7f9")), (1, hx("#ffffff"))]), INK, 4)
+    for sd in (-1, 1):                                                                                                                       # side rails, lowered
+        poly(ctx, [(x + sd * 285, BED_TOP + 60), (x + sd * 300, BED_TOP + 40), (x + sd * 350, BED_NEAR - 80), (x + sd * 335, BED_NEAR - 60)])
+        paint(ctx, hx("#c9d0d6"), INK, 3)
     return _to_rgba(surf, W, H)
 
 
-def _sitting(spec, t, height=700):
-    """OWNER RULE: a patient in bed is never on their side - they sit up in bed (head of the bed raised):
-    upper body upright against the backrest, legs stretched out along the mattress, every limb visible.
-    Returns (RGBA image, (x of the back, y of the seat) inside the image)."""
-    img, _ = _puppet.render(spec, "stand", "neutral", 0, (t % 4.1) < 0.15, 0.3, height)
-    k = height / 1000.0
-    cut = int((_puppet.OY + 625) * k)                      # just below the hands: the lap
-    upper, lower = img[:cut], img[cut:int((_puppet.OY + 1010) * k)]
-    legs = _np.ascontiguousarray(_np.rot90(lower, 1))      # hips at the left, feet point to the right, along the bed
-    ys, xs = _np.where(upper[..., 3] > 10)
-    upper = upper[ys.min():, xs.min():xs.max() + 1]
-    ly, lx = _np.where(legs[..., 3] > 10)
-    legs = legs[ly.min():ly.max() + 1, lx.min():lx.max() + 1]
+def _bed_front():
+    surf, ctx = _surface(W, H)
+    x = BED_X
+    ctx.rectangle(x - 360, BED_NEAR, 720, 46); paint(ctx, hx("#dfe5ea"), INK, 4)                                                             # mattress edge
+    ctx.rectangle(x - 380, BED_NEAR + 40, 760, 34); paint(ctx, lin(0, BED_NEAR + 40, 0, BED_NEAR + 74, [(0, hx("#c9d0d6")), (1, hx("#9aa3ab"))]), INK, 4)  # low footboard
+    for lx in (x - 340, x + 320):
+        ctx.rectangle(lx, BED_NEAR + 74, 22, 70); paint(ctx, hx("#9aa3ab"), INK, 3)
+        ctx.arc(lx + 11, BED_NEAR + 150, 18, 0, 6.3); paint(ctx, hx("#2e2e32"), INK, 3)
+    return _to_rgba(surf, W, H)
+
+
+def _sick_look(name: str, text: str) -> tuple[str, bool]:
+    """The patient's face matches the numbers in the line: (expression, sweating)."""
+    try:
+        g = int(_glucose(text)) if re.search(r"sugar|glucose|fingerstick", text, re.I) else 100
+        sys_bp = int(_bp(text).split("/")[0]) if re.search(r"\d{2,3}\s*/\s*\d{2,3}", text) else 120
+        sat = int(_spo2(text)) if re.search(r"sat|spo2|oxygen", text, re.I) else 98
+    except ValueError:
+        g, sys_bp, sat = 100, 120, 98
+    if g < 70:
+        return "worried", True                     # low sugar: shaky, sweaty
+    if sat < 92 or sys_bp < 90 or name in ("bleeding",):
+        return "worried", sys_bp < 90 or name == "bleeding"
+    if re.search(r"pain|hurts|chest pain", text, re.I):
+        return "sad", False
+    return "neutral", False
+
+
+def _patient_in_bed(spec, t, expr="neutral", height=840):
+    """The whole patient seen from the foot of the bed (owner-approved look): back against the raised head, gown on,
+    legs coming toward the viewer (foreshortened, widening toward the feet in non-skid socks). Nothing sideways.
+    Returns (RGBA, hip y, hand points)."""
+    look = -0.5 if int(t / 3.0) % 3 else -1.0            # owner rule: patients look at the nurse or around, not at us
+    img, _ = _puppet.render(spec, "stand", expr, 0, (t % 4.1) < 0.15, look, height)
     import cv2
-    legs = cv2.resize(legs, (int(legs.shape[1] * 1.45), legs.shape[0]), interpolation=cv2.INTER_LINEAR)  # thighs + shins at full length
-    uh, uw = upper.shape[:2]
-    lh, lw = legs.shape[:2]
-    out = _np.zeros((uh + lh // 2, uw // 2 + lw + 40, 4), _np.uint8)
-    seat_y = uh - 20
-    _alpha_rgba(out, legs, uw // 2 - 10, seat_y - int(lh * 0.8))         # legs first (on the mattress), the body sits on them
-    _alpha_rgba(out, upper, 0, 0)
-    return out, (uw // 2, seat_y)
+    k = height / 1000.0
+    cut = int((_puppet.OY + 600) * k)                     # the lap: hands rest on it
+    upper, lower = img[:cut], img[cut:int((_puppet.OY + 1012) * k)]
+    lh, lw = lower.shape[:2]
+    new_h = max(2, int(lh * 0.42))
+    grow = 1.38                                           # the feet are closest to the camera: drawn widest
+    out_w = int(lw * grow)
+    src = _np.float32([[0, 0], [lw, 0], [lw, lh], [0, lh]])
+    dst = _np.float32([[(out_w - lw) / 2, 0], [(out_w + lw) / 2, 0], [out_w, new_h], [0, new_h]])
+    legs = cv2.warpPerspective(lower, cv2.getPerspectiveTransform(src, dst), (out_w, new_h), flags=cv2.INTER_LINEAR)
+    dx = (out_w - upper.shape[1]) // 2
+    over = int(18 * k)
+    out = _np.zeros((upper.shape[0] + new_h - over, out_w, 4), _np.uint8)
+    _alpha_rgba(out, legs, 0, upper.shape[0] - over)
+    _alpha_rgba(out, upper, dx, 0)
+    sh_x = _puppet_sh(spec)
+    hands = [(dx + (_puppet.OX + sx * (sh_x + 20)) * k, (_puppet.OY + 560) * k) for sx in (-1, 1)]
+    return out, cut - over, hands
+
+
+def _blanket(frame, x_mid, waist_y, near_y, spec, t, color):
+    """Blanket from the waist to the end of the bed, in perspective, with the legs' shape under it and the socks."""
+    surf, ctx = _surface(W, H)
+    breath = math.sin(t * 2.0) * 2
+    top_w, near_w = 190, 330
+    pts = [(x_mid - top_w, waist_y - 10 - breath), (x_mid + top_w, waist_y - 10 - breath),
+           (x_mid + near_w, near_y - 30), (x_mid + near_w - 20, near_y + 20), (x_mid - near_w + 20, near_y + 20), (x_mid - near_w, near_y - 30)]
+    smooth(ctx, pts, t=0.25)
+    c = hx(color)
+    paint(ctx, lin(0, waist_y, 0, near_y, [(0, sh(c, 0.9)), (0.5, c), (1, sh(c, 1.08))]), INK, 4)
+    for sd in (-1, 1):                                    # each leg under the blanket: thigh -> knee -> shin, widening toward us
+        kx, ky = x_mid + sd * 95, waist_y + (near_y - waist_y) * 0.42
+        ctx.new_path(); ctx.move_to(x_mid + sd * 70, waist_y + 20); ctx.curve_to(kx, ky - 40, kx + sd * 10, ky, kx + sd * 6, ky + 20)
+        ctx.curve_to(kx + sd * 20, ky + 90, x_mid + sd * 150, near_y - 80, x_mid + sd * 150, near_y - 10)
+        stroke(ctx, sh(c, 0.72), 4)
+        ellipse(ctx, kx + sd * 4, ky + 6, 46, 26); paint(ctx, sh(c, 1.12)[:3] + (0.55,))          # knee highlight
+    ctx.new_path(); ctx.move_to(x_mid, waist_y + 30); ctx.curve_to(x_mid + 6, waist_y + 140, x_mid - 6, near_y - 140, x_mid, near_y - 20)
+    stroke(ctx, sh(c, 0.75)[:3] + (0.7,), 3)              # the fold between the legs
+    ctx.new_path(); ctx.move_to(x_mid - top_w + 10, waist_y + 12 - breath); ctx.line_to(x_mid + top_w - 10, waist_y + 12 - breath)
+    stroke(ctx, hx("#ffffff", 0.7), 6)                    # the folded-down sheet edge
+    sock = hx(spec.get("shoes", "#f2d35a"))
+    for sd in (-1, 1):                                    # feet in non-skid socks at the end of the bed (closest = biggest)
+        fx = x_mid + sd * 150
+        smooth(ctx, [(fx - 46, near_y + 4), (fx - 40, near_y - 64), (fx, near_y - 88), (fx + 40, near_y - 64), (fx + 46, near_y + 4), (fx, near_y + 18)], t=0.7)
+        paint(ctx, lin(0, near_y - 88, 0, near_y + 18, [(0, sh(sock, 1.1)), (1, sh(sock, 0.85))]), INK, 4)
+        for gx in range(-24, 30, 16):
+            for gy in (-40, -18):
+                ctx.arc(fx + gx, near_y + gy, 4, 0, 6.3); paint(ctx, sh(sock, 0.62))
+    _alpha_paste(frame, _to_rgba(surf, W, H), 0, 0)
+
+
+def spec_b(spec):
+    return {"sh": _puppet_sh(spec)}
+
+
+def _puppet_sh(spec):
+    """Shoulder half-width of a character's build (puppet.py's build table)."""
+    for v in vars(_puppet).values():
+        if isinstance(v, dict) and spec.get("build", "slim") in v and isinstance(v[spec.get("build", "slim")], dict) and "sh" in v[spec.get("build", "slim")]:
+            return v[spec.get("build", "slim")]["sh"] - 6
+    return 98
+
+
+def _sweat(frame, x, y, t):
+    surf, ctx = _surface(140, 140)
+    for i, (ox, oy) in enumerate(((30, 40), (100, 30), (60, 90))):
+        yy = oy + ((t * 30 + i * 20) % 30)
+        smooth(ctx, [(ox, yy - 12), (ox + 7, yy + 4), (ox, yy + 10), (ox - 7, yy + 4)], t=0.8); paint(ctx, hx("#9fd8ff", 0.9), hx("#4a90c2"), 2)
+    _alpha_paste(frame, _to_rgba(surf, 140, 140), x - 70, y - 70)
 
 
 def _alpha_rgba(dst, src, x, y):
@@ -820,6 +898,37 @@ def _alpha_rgba(dst, src, x, y):
     oa = sa + da * (1 - sa)
     rgb = (s[..., :3] * sa + d[..., :3] * da * (1 - sa)) / _np.maximum(oa, 1e-6)
     dst[y0:y1, x0:x1] = _np.concatenate([rgb, oa * 255], axis=2).clip(0, 255).astype(_np.uint8)
+
+
+# ------------------------------------------------------------------ what the nurse holds (show it)
+HELD = {"glucose_check": "meter", "insulin_pen": "pen", "insulin_vial": "syringe", "iv_push": "syringe",
+        "vaccine": "syringe", "bleeding": "gauze", "wound_care": "gauze", "lung_sounds": "steth", "pulse_ox": "probe"}
+
+
+def _held_item(kind, text):
+    surf, ctx = _surface(160, 160)
+    c = 80
+    if kind == "meter":
+        ctx.rectangle(c - 30, c - 46, 60, 92); paint(ctx, hx("#3a4650"), INK, 3)
+        ctx.rectangle(c - 22, c - 38, 44, 34); paint(ctx, hx("#d7f3e8"))
+        _text(ctx, _glucose(text), c, c - 13, 20, CORAL if int(_glucose(text)) < 70 else DEEP)
+        ctx.rectangle(c - 5, c - 70, 10, 26); paint(ctx, hx("#ffffff"), INK, 2)
+    elif kind in ("syringe", "pen"):
+        ctx.save(); ctx.translate(c, c); ctx.rotate(-0.6)
+        ctx.rectangle(-55, -11, 90, 22); paint(ctx, hx("#f4fbff") if kind == "syringe" else hx("#9fd0ef"), INK, 3)
+        ctx.rectangle(35, -16, 12, 32); paint(ctx, hx("#3a3a40") if kind == "syringe" else hx("#f08a24"), INK, 2)
+        ctx.rectangle(-75, -2, 20, 4); paint(ctx, hx("#c9ced3"))
+        ctx.restore()
+    elif kind == "gauze":
+        ctx.rectangle(c - 40, c - 30, 80, 60); paint(ctx, hx("#ffffff"), INK, 3)
+        for k in range(3):
+            ctx.new_path(); ctx.move_to(c - 40, c - 15 + k * 15); ctx.line_to(c + 40, c - 15 + k * 15); stroke(ctx, hx("#e3e8ec"), 2)
+    elif kind == "steth":
+        ctx.arc(c, c, 18, 0, 6.3); paint(ctx, hx("#d3dae0"), hx("#4a5560"), 5)
+    elif kind == "probe":
+        ctx.rectangle(c - 18, c - 14, 36, 28); paint(ctx, hx("#eef1f4"), INK, 3)
+        ctx.rectangle(c - 12, c - 8, 24, 10); paint(ctx, hx("#0c1a20"))
+    return _to_rgba(surf, 160, 160)
 
 
 # ------------------------------------------------------------------ close-ups (device and numbers only)
@@ -1003,16 +1112,22 @@ def compose(name: str, t: float, opts: dict, bg: _np.ndarray, nurse: dict) -> _n
         _alpha_paste(f, img, 1700 - an["feet"][0], 1090 - an["feet"][1])
         return f
     set_id, pmode, pose, kind, label = SCENES[name]
+    expr, sweaty = _sick_look(name, text)
+    hand_pt = None
     if pmode == "bed":
-        bed, (bx, by, bw) = _bed_layer(t)
-        _alpha_paste(f, bed, 0, 0)
-        body, (backx, seaty) = _sitting(patient_spec(seed), t, 860)
-        ox, oy = bx + 120 - backx, by + 22 - seaty
+        _alpha_paste(f, _bed_back(), 0, 0)
+        body, hip_y, hands = _patient_in_bed(patient_spec(seed), t, expr)
+        ox = BED_X - body.shape[1] // 2
+        oy = BED_TOP + 70 - hip_y                          # hips on the mattress, back against the raised head
         _alpha_paste(f, body, ox, oy)
-        target = (ox + backx, oy + int(seaty * 0.45))
-        nx = 400
+        _alpha_paste(f, _bed_front(), 0, 0)
+        if sweaty:                                         # beads on the forehead and temple
+            _sweat(f, BED_X + 62, oy + int(0.075 * 840), t)
+        hand_pt = (ox + hands[0][0], oy + hands[0][1])
+        target = hand_pt if name in ("glucose_check", "pulse_ox", "iv_push", "iv_pump", "bp_cuff") else (BED_X, oy + int(body.shape[0] * 0.32))
+        nx = 470
     elif pmode in ("stand", "child"):
-        img, an = _puppet.render(patient_spec(seed, pmode == "child"), "stand", "neutral", 0, (t % 4.3) < 0.14, 0.4,
+        img, an = _puppet.render(patient_spec(seed, pmode == "child"), "stand", expr, 0, (t % 4.3) < 0.14, 1.0,
                                  560 if pmode == "child" else 800)
         px = 700
         _alpha_paste(f, img, px - an["feet"][0], 1050 - an["feet"][1])
@@ -1021,8 +1136,20 @@ def compose(name: str, t: float, opts: dict, bg: _np.ndarray, nurse: dict) -> _n
     else:
         target, nx = None, 960
     flip = pmode in ("stand", "child")          # bed: nurse on the left facing right; standing patient: nurse on the right
+    held = HELD.get(name)
+    if held and pmode != "none":
+        pose = "point"                           # owner rule SHOW IT: the nurse holds the device out toward the patient
     img, an = _puppet.render(nurse, pose, "neutral", 0, (t % 3.3) < 0.12, (-0.5 if flip else 0.5) if pmode != "none" else 0.0, 820, flip=flip)
-    _alpha_paste(f, img, nx - an["feet"][0], 1060 - an["feet"][1])
+    nxo, nyo = nx - an["feet"][0], 1060 - an["feet"][1]
+    _alpha_paste(f, img, nxo, nyo)
+    if held and pose == "point":
+        k = 820 / 1000.0
+        sh_x = _puppet_sh(nurse)
+        hx_, hy_ = (_puppet.OX + sh_x + 244) * k, (_puppet.OY + 196) * k
+        if flip:
+            hx_ = img.shape[1] - hx_
+        item = _held_item(held, text)
+        _alpha_paste(f, item, nxo + hx_ - 80, nyo + hy_ - 80)
     if kind:
         cu = _closeup(kind, t, text)
         cx, cy = {"bed": (1380, 40), "none": (1340, 90)}.get(pmode, (60, 60))

@@ -27,7 +27,7 @@ POSES = ["stand", "hip", "crossed", "point", "shrug", "phone", "hands_up", "wave
 EXPRS = ["neutral", "happy", "angry", "sad", "shocked", "smug", "flirty", "worried", "crying", "laugh"]
 BUILDS = ["curvy", "slim", "male", "male_big"]
 HAIRS = ["braids", "long", "bun", "afro", "ponytail", "curly", "fade", "waves", "buzz", "bald", "bob", "locs"]
-OUTFITS = ["scrubs", "coat", "casual", "dress", "suit", "date_dress", "hoodie"]
+OUTFITS = ["scrubs", "coat", "casual", "dress", "suit", "date_dress", "hoodie", "gown"]
 EXTRAS = ["steth", "badge", "hoops", "studs", "glasses", "beard", "goatee", "necklace", "watch"]
 
 UW, UH = 900, 1120            # unit canvas: x -450..450, y -90..1030 (feet at y=1000)
@@ -173,6 +173,13 @@ def bare_legs(ctx, b, skin):
 def shoes(ctx, b, kind, col):
     for s in (-1, 1):
         x = s * (b["ankle"] + 22)
+        if kind == "socks":                                  # hospital non-skid socks (patients in bed)
+            smooth(ctx, [(x - s * 26, 996), (x - s * 26, 930), (x + s * 2, 920), (x + s * 24, 940), (x + s * 40, 975),
+                         (x + s * 36, 1000)], t=0.7)
+            paint(ctx, lin(0, 920, 0, 1000, [(0, sh(col, 1.08)), (1, sh(col, 0.88))]), INK, 3.5)
+            for k in range(4):
+                ctx.arc(x + s * (k * 14 - 12), 994, 3.2, 0, 6.3); paint(ctx, sh(col, 0.6))
+            continue
         if kind == "heels":
             smooth(ctx, [(x - s * 20, 984), (x - s * 18, 952), (x + s * 8, 948), (x + s * 34, 980), (x + s * 40, 1000),
                          (x + s * 4, 996)], t=0.7)
@@ -510,6 +517,27 @@ def torso(ctx, spec, b):
     T = torso_pts(b)
     ctx.rectangle(-b["neck"], 150, 2 * b["neck"], 80)
     paint(ctx, sh(skin, 0.82))
+    if o == "gown":                                      # hospital patient gown: knee length, diamond print, snap shoulders
+        half = [(b["neck"] + 8, 214), (b["sh"] - 4, 232), (b["chest"] + 2, 290), (b["chest"] + 6, 360), (b["waist"] + 22, 430),
+                (b["hip"] + 4, 520), (b["hip"] + 14, 640), (b["hip"] + 6, 720)]
+        pts = half + [(-x, y) for x, y in reversed(half)]
+        smooth(ctx, pts, t=0.6)
+        paint(ctx, lin(-150, 0, 150, 0, [(0, sh(top, 1.1)), (0.55, top), (1, sh(top, 0.8))]), INK, 5)
+        ctx.save(); smooth(ctx, pts, t=0.6); ctx.clip()
+        ink = sh(top, 0.62)
+        for yy in range(240, 730, 34):                    # the classic little diamond print
+            for xx in range(-200, 201, 34):
+                ox = 17 if (yy // 34) % 2 else 0
+                poly(ctx, [(xx + ox, yy - 6), (xx + ox + 6, yy), (xx + ox, yy + 6), (xx + ox - 6, yy)]); paint(ctx, ink[:3] + (0.55,))
+        for xx in (-60, 70):                              # soft fabric folds
+            ctx.new_path(); ctx.move_to(xx, 460); ctx.curve_to(xx + 8, 560, xx - 6, 640, xx + 4, 715); stroke(ctx, sh(top, 0.72)[:3] + (0.5,), 3)
+        ctx.restore()
+        smooth(ctx, [(-44, 214), (0, 262), (44, 214), (30, 214), (0, 244), (-30, 214)], t=0.5); paint(ctx, sh(skin, 0.9))   # round-V neckline
+        ctx.new_path(); ctx.move_to(-44, 214); ctx.curve_to(-20, 262, 20, 262, 44, 214); stroke(ctx, sh(top, 0.6), 3)
+        for sx in (-1, 1):                                # snap buttons on the shoulders
+            for k in range(3):
+                ctx.arc(sx * (b["neck"] + 22 + k * 16), 226 + k * 3, 3.6, 0, 6.3); paint(ctx, hx("#f4f4f4"), INK, 1.5)
+        return
     if o in ("dress", "date_dress"):
         hem = 760 if o == "dress" else 720
         half = [(b["neck"] + 6, 214), (b["sh"] - 6, 232), (b["chest"] - 4, 285), (b["chest"], 330), (b["waist"] + 10, 388),
@@ -766,14 +794,14 @@ def _draw(ctx, spec, pose, expr, mouth, blink, look):
     if pose == "crossed":
         pass
     # legs
-    if o in ("dress", "date_dress"):
+    if o in ("dress", "date_dress", "gown"):
         bare_legs(ctx, b, hx(spec["skin"]))
     else:
         legs(ctx, b, hx(spec.get("bottom", "#2b3a55")))
         if o == "scrubs" and b["female"]:
             ctx.new_path(); ctx.move_to(-b["hip"] + 8, 650); ctx.line_to(-b["hip"] + 50, 652); ctx.line_to(-b["hip"] + 48, 722)
             stroke(ctx, sh(hx(spec.get("bottom", "#2b3a55")), 0.7), 2.4)
-    shoes(ctx, b, "heels" if o in ("date_dress", "dress") else spec.get("shoe_kind", "sneakers"), hx(spec.get("shoes", "#333a44")))
+    shoes(ctx, b, "heels" if o in ("date_dress", "dress") else ("socks" if o == "gown" else spec.get("shoe_kind", "sneakers")), hx(spec.get("shoes", "#333a44")))
     torso(ctx, spec, b)
     accessories(ctx, spec, b)
     ex = spec.get("extras", [])
