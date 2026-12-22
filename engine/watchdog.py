@@ -3,7 +3,8 @@
 1. Asks YouTube directly whether the next lesson slot (5 AM, 12 PM or 7 PM New York) has its video scheduled.
 2. If one is missing and the bot is not already working on it, it starts the bot again by itself.
 3. Lists any run of this bot that failed in the last 24 hours.
-4. Emails a report whenever something was wrong (and what it did about it). Silent when all is well.
+4. From 1 PM New York: checks that today's website study day was made, and starts it if it was not.
+5. Emails a report whenever something was wrong (and what it did about it). Silent when all is well.
 """
 from __future__ import annotations
 
@@ -153,11 +154,30 @@ def run(bot: str, channels: list[tuple[str, object]], workflow: str, inputs_for,
     return 0
 
 
+def website_missing(read_state, now: dt.datetime | None = None) -> list[str]:
+    """After both of the day's website runs had their chance: is today's study day in website_state.json?"""
+    local = (now or dt.datetime.now(dt.timezone.utc)).astimezone(NY)
+    if local.hour < 13:
+        return []
+    days = [h.get("date") for h in (read_state() or {}).get("history", [])]
+    if local.date().isoformat() in days:
+        print("[watchdog] website study day: OK")
+        return []
+    if busy("website.yml"):
+        return ["Today's website study day is not finished yet - the bot is already working on it."]
+    start("website.yml", {"mode": "normal"})
+    return ["Today's website study day was missing - the watchdog started it again."]
+
+
 if __name__ == "__main__":
     import yaml
     from . import google_io
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     cfg = yaml.safe_load(open(os.path.join(ROOT, "config.yaml")))
+
+    def website():
+        drive = google_io.Drive()
+        return website_missing(lambda: drive.read_json(drive.ensure_folder(cfg["drive_folder"], "root"), "website_state.json", {}))
     raise SystemExit(run("Make Nursing Click", [("Make Nursing Click", google_io.YouTube("YT_REFRESH_TOKEN"))],
                          "episode.yml", lambda m: {"mode": "normal"},
-                         lambda s, h: google_io.send_email(cfg["alert_email"], s, h)))
+                         lambda s, h: google_io.send_email(cfg["alert_email"], s, h), extra=website))

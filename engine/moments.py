@@ -53,7 +53,7 @@ MOMENTS = {
                       r"ambulance|EMS|paramedic|siren|911|en route|incoming",
                       "siren"),
     "hospital_outside": ("the hospital building from outside",
-                      r"outside the hospital|hospital entrance|front doors|the building|St\.? Celestine (stood|loomed)|across the street",
+                      r"outside the hospital|hospital entrance|front doors|the building|St\.? Aurelia|across the street",
                       "street"),
     "driving":       ("a car driving down a city road",
                       r"driv(e|es|ing|ove)|drove|on the road|highway|traffic|commute|uber|taxi|cab|pulled out|headed home",
@@ -524,7 +524,7 @@ def _m_hospital_outside(ctx, t, o):
             lit = o["time"] == "night" and rnd.random() < 0.55
             ctx.rectangle(xx, yy, 56, 50); paint(ctx, hx("#ffd77a" if lit else ("#2a3358" if o["time"] == "night" else "#9fc6e6")), INK, 2)
     ctx.rectangle(420, 120, 1080, 80); paint(ctx, hx("#b3202b"), INK, 5)
-    _text(ctx, o.get("hospital") or "ST. CELESTINE MEMORIAL", 960, 178, 52, hx("#ffffff"))
+    _text(ctx, o.get("hospital") or "ST. AURELIA MEDICAL CENTER", 960, 178, 52, hx("#ffffff"))
     ctx.rectangle(820, 700, 280, 120); paint(ctx, hx("#bfe4ff", 0.85), INK, 4)
     ctx.rectangle(0, 820, W, H - 820); paint(ctx, hx("#4a4d55"))
     _night_tint(ctx, "evening" if o["time"] == "evening" else "day")
@@ -558,7 +558,7 @@ def _m_subway(ctx, t, o):
         for wk in range(4):
             ctx.rectangle(cx + 50 + wk * 225, 320, 170, 180); paint(ctx, hx("#ffe9a0" if o["time"] != "day" else "#bfe4ff"), INK, 3)
     ctx.rectangle(80, 80, 420, 110); paint(ctx, hx("#111"))
-    _text(ctx, "BROOKLYN-BOUND", 290, 150, 40, hx("#ffffff"))
+    _text(ctx, "DOWNTOWN", 290, 150, 40, hx("#ffffff"))
     ctx.arc(560, 135, 44, 0, 6.3); paint(ctx, hx("#ff6319"))
     _text(ctx, "4", 560, 152, 48, hx("#ffffff"))
 

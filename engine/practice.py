@@ -9,6 +9,8 @@ OWNER RULES: questions match the day's video topic; every PDF carries the AI not
 """
 from __future__ import annotations
 
+import re
+
 from reportlab.lib.colors import HexColor
 from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import letter
@@ -51,7 +53,7 @@ priority or delegation, answer keys that are wrong or ambiguous (two best answer
 and anything that sounds like personal medical advice. Delete any question that cannot be made accurate.
 SET: {_j(qs)}
 Return JSON: {{"questions": [the corrected questions in exactly the same shape]}}"""
-    return _clean(_ask(prompt, model, 0.2, "questions").get("questions", []))
+    return _clean(_ask(prompt, model, 0.2, "questions", strong=True).get("questions", []))
 
 
 def _clean(raw) -> list[dict]:
@@ -61,7 +63,9 @@ def _clean(raw) -> list[dict]:
             continue
         opts = [str(o).strip() for o in q.get("options", []) if str(o).strip()][:6]
         ans = sorted({int(a) for a in q.get("answers", []) if str(a).lstrip("-").isdigit() and 0 <= int(a) < len(opts)})
-        stem, why = str(q.get("stem", "")).strip(), str(q.get("rationale", "")).strip()
+        # the PDF prints its own red "Select all that apply" tag, so the writer's copy of it is taken off the question
+        stem = re.sub(r"\s*\(?\s*select all that apply\.?\s*\)?\s*$", "", str(q.get("stem", "")).strip(), flags=re.I)
+        why = str(q.get("rationale", "")).strip()
         sata = bool(q.get("sata")) or len(ans) > 1
         if not stem or not why or len(opts) < 4 or not ans or (not sata and len(ans) != 1):
             continue

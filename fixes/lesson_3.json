@@ -1,0 +1,1602 @@
+{
+ "n": 3,
+ "title": "Electrolytes Made Simple: Potassium, Sodium, and Life-Saving Red Flags",
+ "topic": "fluid and electrolyte imbalances",
+ "classes": [
+  "patho",
+  "medsurg",
+  "pharm"
+ ],
+ "think_like_a_nurse": "Always connect the electrolyte number on the lab sheet to the vital organ it controls: potassium rules the heart rhythm, and sodium rules the brain.",
+ "intro": [
+  {
+   "who": "marsha",
+   "text": "Have you ever walked into morning report, grabbed your clipboard, and felt sick when you saw a red flag on the lab sheet?",
+   "expr": "happy",
+   "pose": "wave",
+   "style": "say",
+   "moment": "lab_results"
+  },
+  {
+   "who": "marsha",
+   "text": "Today, we make fluid and mineral imbalances easy across med-surg and pharmacology, so every single piece clicks into place.",
+   "expr": "neutral",
+   "pose": "clipboard",
+   "style": "say",
+   "moment": "charting"
+  },
+  {
+   "who": "marsha",
+   "text": "Mineral shifts are quiet thieves. A patient might just seem a little sleepy right before a dangerous heart rhythm or seizure starts.",
+   "expr": "worried",
+   "pose": "point",
+   "style": "say",
+   "moment": "monitor_alarm",
+   "sfx": "monitor_alarm"
+  },
+  {
+   "who": "marsha",
+   "text": "Catching those tiny changes early is the superpower that stops a routine room check from turning into a frantic code blue.",
+   "expr": "neutral",
+   "pose": "stand",
+   "style": "say",
+   "moment": "code_blue"
+  },
+  {
+   "who": "marsha",
+   "text": "So how do we stay ahead? We learn to think like a nurse. Never see an electrolyte level as just a number on a page.",
+   "expr": "happy",
+   "pose": "point",
+   "style": "say",
+   "moment": "lab_results"
+  },
+  {
+   "who": "marsha",
+   "text": "Always connect the lab value to the vital organ it controls: potassium rules the heart rhythm, and sodium rules the brain.",
+   "expr": "neutral",
+   "pose": "stand",
+   "style": "say",
+   "moment": "heart",
+   "sfx": "heartbeat"
+  },
+  {
+   "who": "marsha",
+   "text": "When potassium swings, your eyes lock onto the cardiac monitor. When sodium crashes, you protect that airway and watch for brain swelling.",
+   "expr": "neutral",
+   "pose": "crossed",
+   "style": "say",
+   "moment": "heart_monitor"
+  },
+  {
+   "who": "marsha",
+   "text": "Down in the emergency bay, Mr. Bennett says his legs feel like lead. He has missed two dialysis runs this week.",
+   "expr": "worried",
+   "pose": "stand",
+   "style": "say",
+   "moment": "patient_bed"
+  },
+  {
+   "who": "marsha",
+   "text": "Put on your badge, take a deep breath, and let us step into his room together. Let us make nursing click!",
+   "expr": "happy",
+   "pose": "hip",
+   "style": "say",
+   "moment": "hallway"
+  }
+ ],
+ "cases": [
+  {
+   "title": "The Tall T-Wave in Triage",
+   "class": "patho",
+   "nurse": "jordan",
+   "patient_char": {
+    "id": "patient1",
+    "name": "Mr. Lucas Bennett",
+    "role": "patient, 58, Missed two sessions of hemodialysis for end-stage kidney disease and presents with severe generalized muscl",
+    "voice": "am_adam",
+    "speed": 1.0,
+    "color": "#7d8a99",
+    "spec": {
+     "name": "Patient",
+     "build": "male",
+     "skin": "#c68642",
+     "hair": "waves",
+     "hair_color": "#1d120c",
+     "outfit": "gown",
+     "top": "#b7d6c6",
+     "bottom": "#6f8597",
+     "shoes": "#f2d35a",
+     "shoe_kind": "socks",
+     "extras": []
+    },
+    "guest": true
+   },
+   "scenes": [
+    {
+     "set": "er_bay",
+     "clock": "07:45",
+     "card": "",
+     "characters": [
+      "patient1",
+      "jordan",
+      "marsha"
+     ],
+     "lines": [
+      {
+       "who": "narrator",
+       "text": "Nurse Jordan meets fifty-eight-year-old Lucas Bennett as he slumps in an emergency bay wheelchair.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient1",
+       "text": "Nurse... my legs feel like lead. I missed two dialysis runs this week. My mouth is tingling.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "I have you, Mr. Bennett. Let me check your vitals right now.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "His heart rate is only 48. His blood pressure is 92 over 54.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "moment": "bp_cuff"
+      },
+      {
+       "who": "jordan",
+       "text": "His pulse is so slow. I should draw the complete lab panel right this second.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "Wait, Jordan. Look at his heart rate and muscle weakness after missed dialysis.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: what do you do first for Mr. Bennett?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "marsha",
+       "text": "We hook him up to a heart monitor and run a twelve-lead ECG right away.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "moment": "heart_monitor"
+      },
+      {
+       "who": "jordan",
+       "text": "Of course! High potassium can stop the heart. We need the rhythm strip right now.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient1",
+       "text": "Is my heart doing something bad? My chest feels kind of fluttery.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "The monitor shows tall, tented T-waves and a wide QRS. Jordan, hit the call bell for Dr. Okafor stat.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "moment": "monitor_alarm"
+      },
+      {
+       "who": "narrator",
+       "text": "When potassium is very high, bad heart rhythms can kill a patient in minutes.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Putting on a heart monitor and running an ECG comes before waiting for normal blood tests.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "On an exam, this exact moment could look like this:",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      }
+     ]
+    },
+    {
+     "set": "er_bay",
+     "clock": "07:55",
+     "card": "",
+     "characters": [
+      "patient1",
+      "dr_okafor",
+      "jordan"
+     ],
+     "lines": [
+      {
+       "who": "narrator",
+       "text": "Dr. Okafor rushes into the room just as the quick lab test warns of a critical potassium level of six point eight.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "dr_okafor",
+       "text": "Six point eight with widening QRS. Let's give IV calcium gluconate stat, then insulin with D fifty.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Understood, Doctor. I will mix the regular insulin and dextrose first to drive down the potassium.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "Hold on, Jordan. Think about what will protect his heart in the next sixty seconds.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: which medication do you give first?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "marsha",
+       "text": "We give the IV calcium gluconate first. It shields the heart muscle right away.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "moment": "iv_push"
+      },
+      {
+       "who": "dr_okafor",
+       "text": "That is right, Marsha. Calcium does not lower potassium, but it stops deadly heart twitching while we push insulin.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Calcium steadies the heart muscle right away. Then insulin and sugar push potassium into the cells.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient1",
+       "text": "Thank you both. The fluttering in my chest is already starting to settle down.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "Breathe easy, Mr. Bennett. We are staying right at your bedside while the nephrology team gets ready.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Intravenous calcium gluconate works within minutes to protect the heart muscle cells.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "It does not lower the potassium level, but it buys time so insulin, sugar, and dialysis can do their work safely.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Here is how testing boards frame this priority:",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      }
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "after_scene": 0,
+     "type": "single",
+     "stem": "You are the nurse in the emergency department assessing a client with end-stage kidney disease who missed two hemodialysis sessions. The client reports severe weakness and perioral numbness, with a heart rate of 48 beats/min. Which action should you take first?",
+     "options": [
+      "Draw blood for a comprehensive metabolic panel",
+      "Place the client on a continuous cardiac monitor and obtain a 12-lead ECG",
+      "Administer a prescribed oral sodium polystyrene sulfonate dose",
+      "Review the client's dietary intake over the past forty-eight hours"
+     ],
+     "answer": [
+      1
+     ],
+     "rationale": "Severe hyperkalemia causes life-threatening cardiac conduction delays, bradycardia, and ventricular fibrillation, making immediate ECG monitoring the top priority. Drawing labs is essential, but establishing continuous cardiac monitoring cannot wait for phlebotomy results. Exams test your ability to pick immediate cardiac safety and assessment over slower laboratory or dietary tasks."
+    },
+    {
+     "after_scene": 1,
+     "type": "single",
+     "stem": "You are the nurse caring for a client with a serum potassium of 6.8 mEq/L (6.8 mmol/L) and widening QRS complexes on the monitor. The provider prescribes IV calcium gluconate, IV regular insulin with 50% dextrose, and nebulized albuterol. Which medication should you administer first?",
+     "options": [
+      "IV regular insulin",
+      "50% dextrose IV push",
+      "IV calcium gluconate",
+      "Nebulized albuterol"
+     ],
+     "answer": [
+      2
+     ],
+     "rationale": "IV calcium gluconate acts immediately to antagonize cardiac membrane excitability and prevent fatal dysrhythmias like ventricular fibrillation or asystole. Insulin, dextrose, and albuterol shift potassium into cells to lower the serum level, but take fifteen to thirty minutes to take full effect. NCLEX questions frequently test whether you recognize that membrane stabilization must precede intracellular shifting."
+    }
+   ]
+  },
+  {
+   "title": "Sudden Confusion at Willow Creek",
+   "class": "patho",
+   "nurse": "mike",
+   "patient_char": {
+    "id": "patient2",
+    "name": "Mrs. Clara Higgins",
+    "role": "patient, 82, Resident with mild baseline memory loss who has had three days of poor fluid intake during a viral gastroen",
+    "voice": "bf_emma",
+    "speed": 0.95,
+    "color": "#7d8a99",
+    "spec": {
+     "name": "Patient",
+     "build": "curvy",
+     "skin": "#a0662f",
+     "hair": "curly",
+     "hair_color": "#efefef",
+     "outfit": "gown",
+     "top": "#a7c3dc",
+     "bottom": "#8a9a8c",
+     "shoes": "#f2d35a",
+     "shoe_kind": "socks",
+     "extras": [
+      "glasses"
+     ]
+    },
+    "guest": true
+   },
+   "scenes": [
+    {
+     "set": "nursing_home_room",
+     "clock": "10:00",
+     "card": "",
+     "characters": [
+      "mike",
+      "patient2",
+      "jordan",
+      "priya"
+     ],
+     "lines": [
+      {
+       "who": "mike",
+       "text": "Good morning, Mrs. Higgins. I brought your fresh water pitcher. How are you feeling today?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient2",
+       "text": "The train... is the ticket counter open? I need to go home, but my mouth feels like sand. Everything is spinning.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Her chart says she has mild memory loss. It looks like her Alzheimer's is simply advancing. We can update her care plan during the evening med pass.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "Wait. Yesterday she knew exactly where she was. Her blood pressure is 92 over 56, heart rate is 108, and her tongue has deep furrows.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: is this her dementia, or something new? What do you do first?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "priya",
+       "text": "Sudden confusion is delirium. That is not how dementia gets worse. Mrs. Higgins had a stomach bug for three days, so she has lost a lot of water. We check her from head to toe, get labs, and call the doctor right now.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "You are right, Priya. Dementia happens over months or years. A sudden change in hours or days is a red flag for acute illness, like dehydration or an infection.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "A sudden change in thinking in an older adult is never just normal aging or baseline dementia.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Delirium starts fast and is a medical emergency usually caused by infection, low water, or mineral shifts.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "On an exam, this exact clinical priority looks like this:",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      }
+     ]
+    },
+    {
+     "set": "nursing_home_room",
+     "clock": "11:15",
+     "card": "",
+     "characters": [
+      "jordan",
+      "priya",
+      "dr_reyes",
+      "patient2"
+     ],
+     "lines": [
+      {
+       "who": "jordan",
+       "text": "Dr. Reyes, this is Jordan, the nurse at Willow Creek, about Clara Higgins. She has sudden confusion after a three-day stomach bug. Her blood pressure is 92 over 56, her pulse is 108, and her sodium just came back high at 152.",
+       "expr": "worried",
+       "pose": "phone",
+       "style": "say",
+       "moment": "sbar"
+      },
+      {
+       "who": "dr_reyes",
+       "text": "So she has lost a lot of water. Start half-normal saline and run it wide open. Let's bring that sodium down fast.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "priya",
+       "text": "Dr. Reyes, may I check that order with you? Her blood pressure is low, so does she need normal saline first, to fill her blood vessels? And if her sodium drops too fast, water can rush into her brain and make it swell.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "dr_reyes",
+       "text": "You are right on both. Normal saline first, until her blood pressure is steady. Then half-normal saline, slowly, on a pump. Check her sodium every four hours, and let's move her to the hospital so they can watch her closely.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "moment": "iv_pump"
+      },
+      {
+       "who": "priya",
+       "text": "Reading that back. Normal saline until her pressure is steady. Then half-normal saline, slowly, on a pump. Sodium every four hours, and transfer to the hospital.",
+       "expr": "neutral",
+       "pose": "clipboard",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: what will you watch most closely while her sodium comes down?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "jordan",
+       "text": "Her blood pressure, and how awake and clear she is. If her brain starts to swell, she could get a headache, throw up, get more confused, or have a seizure.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient2",
+       "text": "Thank you, dear. My head feels heavy, but I am glad you are all here keeping an eye on me.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "With low blood pressure, normal saline comes first, because it fills the blood vessels. The sodium is fixed after that, and it is fixed slowly.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "If a high sodium drops too fast, water rushes into the brain cells and the brain can swell.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "Here is how an exam could ask about this moment.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      }
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "after_scene": 0,
+     "type": "sata",
+     "stem": "You are the nurse caring for an 82-year-old resident who has had vomiting and diarrhea for 3 days and has been drinking very little. Which findings point to dehydration with a high sodium level? Select all that apply.",
+     "options": [
+      "New, sudden confusion",
+      "A dry, furrowed tongue",
+      "Heart rate of 108 beats/min",
+      "Crackles in both lungs"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "rationale": "Sudden confusion, a dry tongue, and a fast heart rate all fit a person who has lost too much water. Crackles in both lungs point to too much fluid, not too little. On select-all questions, judge each option by itself as true or false."
+    },
+    {
+     "after_scene": 1,
+     "type": "single",
+     "stem": "You are the nurse caring for an older adult whose serum sodium is 152 mEq/L. IV fluids are ordered to bring it down. Which complication do you watch for if the sodium is lowered too quickly?",
+     "options": [
+      "Cerebral edema",
+      "Kidney stones",
+      "High calcium level",
+      "Deep vein thrombosis"
+     ],
+     "answer": [
+      0
+     ],
+     "rationale": "When a high sodium drops too fast, water moves into the brain cells and causes cerebral edema, which can lead to seizures. That is why sodium is brought down slowly, usually no more than about 0.5 mEq/L each hour. Exams often test the danger of fixing an electrolyte too fast."
+    }
+   ]
+  },
+  {
+   "title": "The Morning Diuretic and the Missing Potassium",
+   "class": "medsurg",
+   "nurse": "jordan",
+   "patient_char": {
+    "id": "patient3",
+    "name": "Mrs. Evelyn Vance",
+    "role": "patient, 71, Admitted for acute decompensated heart failure and receiving aggressive daily intravenous loop diuretic the",
+    "voice": "bf_emma",
+    "speed": 0.95,
+    "color": "#7d8a99",
+    "spec": {
+     "name": "Patient",
+     "build": "curvy",
+     "skin": "#8d5524",
+     "hair": "bun",
+     "hair_color": "#d9d9d9",
+     "outfit": "gown",
+     "top": "#c2cfe0",
+     "bottom": "#8a9a8c",
+     "shoes": "#f2d35a",
+     "shoe_kind": "socks",
+     "extras": [
+      "glasses"
+     ]
+    },
+    "guest": true
+   },
+   "scenes": [
+    {
+     "set": "patient_room",
+     "clock": "08:30",
+     "card": "",
+     "characters": [
+      "jordan",
+      "patient3",
+      "tasha"
+     ],
+     "lines": [
+      {
+       "who": "jordan",
+       "text": "Good morning, Mrs. Vance. How are you feeling today?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient3",
+       "text": "Oh, Jordan, I am so exhausted. My legs feel so heavy and crampy, and my heart feels like it is fluttering in my chest.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "tasha",
+       "text": "Jordan, did you check her morning labs before we start handing out medicines?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Dr. Chen's chart has an order for IV furosemide 40 mg push right now for her fluid overload. I was just about to give it.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "tasha",
+       "text": "Wait. Look at her serum potassium first. It is 3.0, and her magnesium is 1.4. If we give a loop diuretic right now, her potassium will drop even lower.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "moment": "lab_results"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: her potassium is 3.0 and the water pill is due. What do you do first?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "tasha",
+       "text": "Hold the furosemide and call Dr. Chen. A low potassium plus a loop diuretic is a recipe for a dangerous heart rhythm.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Tasha was totally right. Furosemide - a water pill - makes the body pee out extra potassium and magnesium.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Giving that medicine to someone who is already low on potassium can cause deadly heart rhythms.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "On an exam, this exact moment tests your safety priorities.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      }
+     ]
+    },
+    {
+     "set": "patient_room",
+     "clock": "08:45",
+     "card": "",
+     "characters": [
+      "jordan",
+      "patient3",
+      "dr_chen"
+     ],
+     "lines": [
+      {
+       "who": "jordan",
+       "text": "Dr. Chen, this is Jordan on 5 East, about Mrs. Evelyn Vance. She has leg cramps and a fluttering heart. Her potassium is 3.0 and her magnesium is 1.4. I held her morning furosemide.",
+       "expr": "worried",
+       "pose": "phone",
+       "style": "say",
+       "moment": "sbar"
+      },
+      {
+       "who": "dr_chen",
+       "text": "Good catch, Jordan. Keep holding the furosemide. Let's give IV potassium, ten milliequivalents an hour for two hours, and replace her magnesium too. Keep her on the heart monitor.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Reading that back. Hold the furosemide. IV potassium, ten milliequivalents an hour for two hours, on a pump. Replace the magnesium, and keep her on the monitor.",
+       "expr": "neutral",
+       "pose": "clipboard",
+       "style": "say",
+       "moment": "iv_pump"
+      },
+      {
+       "who": "patient3",
+       "text": "Is that medicine going to hurt my arm, Jordan?",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "It can sting a little, Mrs. Vance. Tell me right away if it burns, and I will check your IV. First, I need to know you have been making urine this morning.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient3",
+       "text": "Oh, plenty, honey. That water pill saw to that.",
+       "expr": "happy",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Jordan checked her urine first, because the kidneys clear potassium. If they are not working, the level can climb too high.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "IV potassium always runs slowly on a pump. It is never pushed, because a fast dose can stop the heart.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "On an exam, this moment could look like this.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      }
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "after_scene": 0,
+     "type": "single",
+     "stem": "You are caring for a client with acute heart failure who is prescribed IV furosemide 40 mg. Morning lab results show a serum potassium level of 3.0 mEq/L. Which action should the nurse take first?",
+     "options": [
+      "Administer the furosemide as ordered and recheck labs tomorrow",
+      "Hold the furosemide dose and notify the health care provider",
+      "Administer half the dose of furosemide and give a snack",
+      "Ask the pharmacy to change the diuretic to an oral tablet"
+     ],
+     "answer": [
+      1
+     ],
+     "rationale": "Holding the unsafe medication and calling the provider prevents life-threatening arrhythmias caused by hypokalemia. Administering the diuretic would lower potassium further. Exams test whether you prioritize patient safety over blindly following an order."
+    },
+    {
+     "after_scene": 1,
+     "type": "sata",
+     "stem": "You are the nurse giving IV potassium chloride to a client with a potassium level of 3.0 mEq/L. Which actions are safe? Select all that apply.",
+     "options": [
+      "Run it on an infusion pump",
+      "Check urine output before starting",
+      "Push the dose over 5 minutes if cramps are bad",
+      "Keep the client on a heart monitor"
+     ],
+     "answer": [
+      0,
+      1,
+      3
+     ],
+     "rationale": "IV potassium is diluted and runs slowly on a pump, with urine output checked first and the heart rhythm watched. It is never given as an IV push, because that can stop the heart. Exams love this one: potassium is never pushed."
+    }
+   ]
+  }
+ ],
+ "recap": [
+  {
+   "who": "marsha",
+   "text": "Great job working through these electrolyte shifts today. Let's review how to think like a nurse.",
+   "expr": "happy",
+   "pose": "stand",
+   "style": "say",
+   "moment": "assignment_board"
+  },
+  {
+   "who": "marsha",
+   "text": "Potassium problems hit the heart: high potassium brings tall peaked waves, while low potassium brings dangerous extra beats.",
+   "expr": "neutral",
+   "pose": "point",
+   "style": "say",
+   "moment": "heart_monitor"
+  },
+  {
+   "who": "marsha",
+   "text": "Sodium problems hit the brain, so think confusion and seizures. And bring a high sodium down slowly, so the brain does not swell.",
+   "expr": "neutral",
+   "pose": "crossed",
+   "style": "say",
+   "moment": "lab_results"
+  },
+  {
+   "who": "marsha",
+   "text": "Remember, never push potassium straight into a vein. It must always be mixed and given safely on a pump.",
+   "expr": "worried",
+   "pose": "hands_up",
+   "style": "say",
+   "moment": "iv_pump"
+  },
+  {
+   "who": "marsha",
+   "text": "And keep this in mind: sudden confusion in an older adult is a warning sign. It is never just normal aging.",
+   "expr": "neutral",
+   "pose": "clipboard",
+   "style": "say",
+   "moment": "patient_bed"
+  },
+  {
+   "who": "marsha",
+   "text": "Next time, Jordan has an IV to hang and the math has to be right. We will make dosage math and drip rates click.",
+   "expr": "happy",
+   "pose": "stand",
+   "style": "say",
+   "moment": "iv_drip"
+  },
+  {
+   "who": "marsha",
+   "text": "You've got this. Hit subscribe so the next tricky nursing topic finally clicks for you too!",
+   "expr": "happy",
+   "pose": "wave",
+   "style": "say"
+  }
+ ],
+ "youtube": {
+  "title": "Electrolytes Made Simple: Potassium, Sodium, & NCLEX Red Flags",
+  "description": "Master fluid and electrolyte imbalances without the overwhelm. In this video, you will learn how sodium and potassium drive cellular function, fluid shifts, and neurological status so you can finally connect the dots for your exams.\n\nWe break down high-stakes clinical scenarios, including severe hyperkalemia, high sodium (hypernatremia), and critical lab values that require immediate nursing intervention. You will see real-world patient presentations and learn exactly when to intervene and what to report.\n\nAce your Pathophysiology, Med-Surg, and NCLEX exams by practicing high-yield NCLEX-style questions. Learn the exact test-taking strategies examiners use to test you on electrolyte questions and how to spot the life-saving red flags instantly.",
+  "tags": [
+   "electrolytes made simple",
+   "fluid and electrolytes nursing",
+   "potassium imbalance nursing",
+   "sodium imbalance nursing",
+   "hyperkalemia nursing",
+   "hypokalemia symptoms",
+   "hypernatremia nursing",
+   "med surg nursing review",
+   "pathophysiology electrolytes",
+   "nclex review electrolytes",
+   "nclex questions fluid and electrolytes",
+   "nursing school study guide",
+   "how to pass nclex",
+   "nurse review",
+   "clinical pharmacology"
+  ],
+  "hashtags": [
+   "#NCLEX",
+   "#NursingSchool",
+   "#Electrolytes"
+  ],
+  "thumb_text": "HOLD OR GIVE?",
+  "short_hook": "Potassium & Sodium NCLEX Lifesaving Rules"
+ },
+ "review": [
+  {
+   "case": "The Tall T-Wave in Triage",
+   "cleared": true,
+   "issues": [
+    "Patient profile role string was cut off mid-word ('muscl'). Completed to 'muscle weakness'.",
+    "Scene 2 characters list omitted 'patient1' even though the patient has dialogue in that scene. Added 'patient1' to the character array."
+   ]
+  },
+  {
+   "case": "Sudden Confusion at Willow Creek",
+   "cleared": true,
+   "issues": []
+  },
+  {
+   "case": "The Morning Diuretic and the Missing Potassium",
+   "cleared": true,
+   "issues": []
+  },
+  {
+   "case": "Sudden Confusion at Willow Creek",
+   "cleared": true,
+   "light": false,
+   "issues": [
+    "Dec 22 2026: script corrected by hand (fluid order for low blood pressure with high sodium, IV potassium safety, select-all questions, Your-call pauses, teaser)."
+   ]
+  }
+ ],
+ "curriculum_topic": "fluid and electrolyte imbalances",
+ "format": 3,
+ "client_need": "Physiological Adaptation",
+ "story_note": "Priya and Jordan questioned a fluid order and got Mrs. Higgins safely to the hospital, and Jordan caught Mrs. Vance's low potassium before giving her water pill.",
+ "teaser": "Next time, Jordan has an IV to hang and the math has to be right. We will make dosage math and drip rates click.",
+ "guests": [
+  {
+   "id": "patient1",
+   "name": "Mr. Lucas Bennett",
+   "role": "patient, 58, Missed two sessions of hemodialysis for end-stage kidney disease and presents with severe generalized muscl",
+   "voice": "am_adam",
+   "speed": 1.0,
+   "color": "#7d8a99",
+   "spec": {
+    "name": "Patient",
+    "build": "male",
+    "skin": "#c68642",
+    "hair": "waves",
+    "hair_color": "#1d120c",
+    "outfit": "gown",
+    "top": "#b7d6c6",
+    "bottom": "#6f8597",
+    "shoes": "#f2d35a",
+    "shoe_kind": "socks",
+    "extras": []
+   },
+   "guest": true
+  },
+  {
+   "id": "patient2",
+   "name": "Mrs. Clara Higgins",
+   "role": "patient, 82, Resident with mild baseline memory loss who has had three days of poor fluid intake during a viral gastroen",
+   "voice": "bf_emma",
+   "speed": 0.95,
+   "color": "#7d8a99",
+   "spec": {
+    "name": "Patient",
+    "build": "curvy",
+    "skin": "#a0662f",
+    "hair": "curly",
+    "hair_color": "#efefef",
+    "outfit": "gown",
+    "top": "#a7c3dc",
+    "bottom": "#8a9a8c",
+    "shoes": "#f2d35a",
+    "shoe_kind": "socks",
+    "extras": [
+     "glasses"
+    ]
+   },
+   "guest": true
+  },
+  {
+   "id": "patient3",
+   "name": "Mrs. Evelyn Vance",
+   "role": "patient, 71, Admitted for acute decompensated heart failure and receiving aggressive daily intravenous loop diuretic the",
+   "voice": "bf_emma",
+   "speed": 0.95,
+   "color": "#7d8a99",
+   "spec": {
+    "name": "Patient",
+    "build": "curvy",
+    "skin": "#8d5524",
+    "hair": "bun",
+    "hair_color": "#d9d9d9",
+    "outfit": "gown",
+    "top": "#c2cfe0",
+    "bottom": "#8a9a8c",
+    "shoes": "#f2d35a",
+    "shoe_kind": "socks",
+    "extras": [
+     "glasses"
+    ]
+   },
+   "guest": true
+  }
+ ],
+ "website": false,
+ "course": "patho",
+ "scenes": [
+  {
+   "set": "er_bay",
+   "clock": "07:45",
+   "card": "",
+   "characters": [
+    "patient1",
+    "jordan",
+    "marsha"
+   ],
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Nurse Jordan meets fifty-eight-year-old Lucas Bennett as he slumps in an emergency bay wheelchair.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient1",
+     "text": "Nurse... my legs feel like lead. I missed two dialysis runs this week. My mouth is tingling.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "I have you, Mr. Bennett. Let me check your vitals right now.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "His heart rate is only 48. His blood pressure is 92 over 54.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "moment": "bp_cuff"
+    },
+    {
+     "who": "jordan",
+     "text": "His pulse is so slow. I should draw the complete lab panel right this second.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "Wait, Jordan. Look at his heart rate and muscle weakness after missed dialysis.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Your call: what do you do first for Mr. Bennett?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "pause": true
+    },
+    {
+     "who": "marsha",
+     "text": "We hook him up to a heart monitor and run a twelve-lead ECG right away.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "moment": "heart_monitor"
+    },
+    {
+     "who": "jordan",
+     "text": "Of course! High potassium can stop the heart. We need the rhythm strip right now.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient1",
+     "text": "Is my heart doing something bad? My chest feels kind of fluttery.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "The monitor shows tall, tented T-waves and a wide QRS. Jordan, hit the call bell for Dr. Okafor stat.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "moment": "monitor_alarm"
+    },
+    {
+     "who": "narrator",
+     "text": "When potassium is very high, bad heart rhythms can kill a patient in minutes.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Putting on a heart monitor and running an ECG comes before waiting for normal blood tests.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "On an exam, this exact moment could look like this:",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    }
+   ]
+  },
+  {
+   "set": "er_bay",
+   "clock": "07:55",
+   "card": "",
+   "characters": [
+    "patient1",
+    "dr_okafor",
+    "jordan"
+   ],
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Dr. Okafor rushes into the room just as the quick lab test warns of a critical potassium level of six point eight.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "dr_okafor",
+     "text": "Six point eight with widening QRS. Let's give IV calcium gluconate stat, then insulin with D fifty.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Understood, Doctor. I will mix the regular insulin and dextrose first to drive down the potassium.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "Hold on, Jordan. Think about what will protect his heart in the next sixty seconds.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Your call: which medication do you give first?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "pause": true
+    },
+    {
+     "who": "marsha",
+     "text": "We give the IV calcium gluconate first. It shields the heart muscle right away.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "moment": "iv_push"
+    },
+    {
+     "who": "dr_okafor",
+     "text": "That is right, Marsha. Calcium does not lower potassium, but it stops deadly heart twitching while we push insulin.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Calcium steadies the heart muscle right away. Then insulin and sugar push potassium into the cells.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient1",
+     "text": "Thank you both. The fluttering in my chest is already starting to settle down.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "Breathe easy, Mr. Bennett. We are staying right at your bedside while the nephrology team gets ready.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Intravenous calcium gluconate works within minutes to protect the heart muscle cells.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "It does not lower the potassium level, but it buys time so insulin, sugar, and dialysis can do their work safely.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Here is how testing boards frame this priority:",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    }
+   ]
+  },
+  {
+   "set": "nursing_home_room",
+   "clock": "10:00",
+   "card": "",
+   "characters": [
+    "mike",
+    "patient2",
+    "jordan",
+    "priya"
+   ],
+   "lines": [
+    {
+     "who": "mike",
+     "text": "Good morning, Mrs. Higgins. I brought your fresh water pitcher. How are you feeling today?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient2",
+     "text": "The train... is the ticket counter open? I need to go home, but my mouth feels like sand. Everything is spinning.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Her chart says she has mild memory loss. It looks like her Alzheimer's is simply advancing. We can update her care plan during the evening med pass.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "Wait. Yesterday she knew exactly where she was. Her blood pressure is 92 over 56, heart rate is 108, and her tongue has deep furrows.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Your call: is this her dementia, or something new? What do you do first?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "pause": true
+    },
+    {
+     "who": "priya",
+     "text": "Sudden confusion is delirium. That is not how dementia gets worse. Mrs. Higgins had a stomach bug for three days, so she has lost a lot of water. We check her from head to toe, get labs, and call the doctor right now.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "You are right, Priya. Dementia happens over months or years. A sudden change in hours or days is a red flag for acute illness, like dehydration or an infection.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "A sudden change in thinking in an older adult is never just normal aging or baseline dementia.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Delirium starts fast and is a medical emergency usually caused by infection, low water, or mineral shifts.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "On an exam, this exact clinical priority looks like this:",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    }
+   ]
+  },
+  {
+   "set": "nursing_home_room",
+   "clock": "11:15",
+   "card": "",
+   "characters": [
+    "jordan",
+    "priya",
+    "dr_reyes",
+    "patient2"
+   ],
+   "lines": [
+    {
+     "who": "jordan",
+     "text": "Dr. Reyes, this is Jordan, the nurse at Willow Creek, about Clara Higgins. She has sudden confusion after a three-day stomach bug. Her blood pressure is 92 over 56, her pulse is 108, and her sodium just came back high at 152.",
+     "expr": "worried",
+     "pose": "phone",
+     "style": "say",
+     "moment": "sbar"
+    },
+    {
+     "who": "dr_reyes",
+     "text": "So she has lost a lot of water. Start half-normal saline and run it wide open. Let's bring that sodium down fast.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "priya",
+     "text": "Dr. Reyes, may I check that order with you? Her blood pressure is low, so does she need normal saline first, to fill her blood vessels? And if her sodium drops too fast, water can rush into her brain and make it swell.",
+     "expr": "worried",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "dr_reyes",
+     "text": "You are right on both. Normal saline first, until her blood pressure is steady. Then half-normal saline, slowly, on a pump. Check her sodium every four hours, and let's move her to the hospital so they can watch her closely.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "moment": "iv_pump"
+    },
+    {
+     "who": "priya",
+     "text": "Reading that back. Normal saline until her pressure is steady. Then half-normal saline, slowly, on a pump. Sodium every four hours, and transfer to the hospital.",
+     "expr": "neutral",
+     "pose": "clipboard",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Your call: what will you watch most closely while her sodium comes down?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "pause": true
+    },
+    {
+     "who": "jordan",
+     "text": "Her blood pressure, and how awake and clear she is. If her brain starts to swell, she could get a headache, throw up, get more confused, or have a seizure.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient2",
+     "text": "Thank you, dear. My head feels heavy, but I am glad you are all here keeping an eye on me.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "With low blood pressure, normal saline comes first, because it fills the blood vessels. The sodium is fixed after that, and it is fixed slowly.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    },
+    {
+     "who": "narrator",
+     "text": "If a high sodium drops too fast, water rushes into the brain cells and the brain can swell.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    },
+    {
+     "who": "narrator",
+     "text": "Here is how an exam could ask about this moment.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    }
+   ]
+  },
+  {
+   "set": "patient_room",
+   "clock": "08:30",
+   "card": "",
+   "characters": [
+    "jordan",
+    "patient3",
+    "tasha"
+   ],
+   "lines": [
+    {
+     "who": "jordan",
+     "text": "Good morning, Mrs. Vance. How are you feeling today?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient3",
+     "text": "Oh, Jordan, I am so exhausted. My legs feel so heavy and crampy, and my heart feels like it is fluttering in my chest.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "tasha",
+     "text": "Jordan, did you check her morning labs before we start handing out medicines?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Dr. Chen's chart has an order for IV furosemide 40 mg push right now for her fluid overload. I was just about to give it.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "tasha",
+     "text": "Wait. Look at her serum potassium first. It is 3.0, and her magnesium is 1.4. If we give a loop diuretic right now, her potassium will drop even lower.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "moment": "lab_results"
+    },
+    {
+     "who": "narrator",
+     "text": "Your call: her potassium is 3.0 and the water pill is due. What do you do first?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "pause": true
+    },
+    {
+     "who": "tasha",
+     "text": "Hold the furosemide and call Dr. Chen. A low potassium plus a loop diuretic is a recipe for a dangerous heart rhythm.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Tasha was totally right. Furosemide - a water pill - makes the body pee out extra potassium and magnesium.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Giving that medicine to someone who is already low on potassium can cause deadly heart rhythms.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "On an exam, this exact moment tests your safety priorities.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    }
+   ]
+  },
+  {
+   "set": "patient_room",
+   "clock": "08:45",
+   "card": "",
+   "characters": [
+    "jordan",
+    "patient3",
+    "dr_chen"
+   ],
+   "lines": [
+    {
+     "who": "jordan",
+     "text": "Dr. Chen, this is Jordan on 5 East, about Mrs. Evelyn Vance. She has leg cramps and a fluttering heart. Her potassium is 3.0 and her magnesium is 1.4. I held her morning furosemide.",
+     "expr": "worried",
+     "pose": "phone",
+     "style": "say",
+     "moment": "sbar"
+    },
+    {
+     "who": "dr_chen",
+     "text": "Good catch, Jordan. Keep holding the furosemide. Let's give IV potassium, ten milliequivalents an hour for two hours, and replace her magnesium too. Keep her on the heart monitor.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Reading that back. Hold the furosemide. IV potassium, ten milliequivalents an hour for two hours, on a pump. Replace the magnesium, and keep her on the monitor.",
+     "expr": "neutral",
+     "pose": "clipboard",
+     "style": "say",
+     "moment": "iv_pump"
+    },
+    {
+     "who": "patient3",
+     "text": "Is that medicine going to hurt my arm, Jordan?",
+     "expr": "worried",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "It can sting a little, Mrs. Vance. Tell me right away if it burns, and I will check your IV. First, I need to know you have been making urine this morning.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient3",
+     "text": "Oh, plenty, honey. That water pill saw to that.",
+     "expr": "happy",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Jordan checked her urine first, because the kidneys clear potassium. If they are not working, the level can climb too high.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    },
+    {
+     "who": "narrator",
+     "text": "IV potassium always runs slowly on a pump. It is never pushed, because a fast dose can stop the heart.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    },
+    {
+     "who": "narrator",
+     "text": "On an exam, this moment could look like this.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    }
+   ]
+  }
+ ],
+ "words": 2059,
+ "plain_checked": true
+}

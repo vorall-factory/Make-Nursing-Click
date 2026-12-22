@@ -25,7 +25,7 @@ def fake_speak(text, voice, speed=1.0, style="say"):
 voices.speak = fake_speak
 voices.mouth_track = lambda a, fps: [0] * (len(a) * fps // SR + 2)
 
-from engine import lesson, story, episode, main, clinical, curriculum
+from engine import lesson, story, episode, main
 CASE = {"scenes": [
   {"set": "nursing_home_room", "clock": "14:00", "characters": ["priya", "marsha"], "lines": [
     {"who": "narrator", "text": "You walk into Mrs. Alvarez's room at Willow Creek for your 2 PM rounds. Her heel has a red spot that does not fade when you press it.", "moment": "pressure_injury"},
@@ -39,7 +39,7 @@ CASE = {"scenes": [
   "questions": [
     {"after_scene": 0, "reflect": ["Priya saw a red spot that would not fade. That is pressure damage, so taking the pressure off came first."], "lead_in": "On an exam, this exact moment could look like this.", "stem": "You are the nurse caring for a resident with a non-blanchable red heel. Which action first?", "options": ["Massage the area", "Offload the heel", "Apply a heat pack", "Document only"], "answer": ["B"], "rationale": "Offloading removes the pressure. Massage can damage tissue.", "type": "single"},
     {"after_scene": 1, "stem": "Which findings need follow-up? Select all that apply.", "options": ["Sugar 54", "BP 118/76", "Sweating", "SpO2 97%"], "answer": ["A", "C"], "rationale": "Low sugar and sweating point to hypoglycemia.", "type": "sata"}]}
-def fake_ask(prompt, model, temperature=0.9, key=None):
+def fake_ask(prompt, model, temperature=0.9, key=None, strong=False):
     if "plan one episode" in prompt:
         return {"topic": "pressure injuries", "title": "Pressure Injuries Made Simple", "classes": ["fundamentals", "medsurg"],
                 "client_need": "Basic Care and Comfort", "think_like_a_nurse": "Pressure first, then everything else.", "real_life": "Every shift.",
@@ -66,7 +66,7 @@ Q = lambda i, sata=False: {"stem": f"Question {i}: a resident at Willow Creek ha
      "options": ["Massage the reddened area to restore blood flow", "Float the heels off the bed with a pillow under the calves", "Apply a warm pack for 20 minutes", "Document the finding and recheck next shift"] + (["Reposition at least every 2 hours"] if sata else []),
      "answers": [1, 4] if sata else [1], "sata": sata, "rationale": "Offloading removes the pressure that is damaging the tissue; it is the first priority.",
      "why_not": ["Massage can tear fragile tissue.", "", "Heat raises tissue oxygen demand.", "Waiting lets the injury progress."] + ([""] if sata else [])}
-def fake2(prompt, model, temperature=0.9, key=None):
+def fake2(prompt, model, temperature=0.9, key=None, strong=False):
     if "practice set" in prompt or "Review this practice set" in prompt:
         return {"questions": [Q(i, i in (4, 8, 11)) for i in range(1, 13)]}
     if "key points" in prompt:
@@ -74,13 +74,42 @@ def fake2(prompt, model, temperature=0.9, key=None):
     return fake_ask(prompt, model, temperature, key)
 lesson._ask = fake2
 practice._ask = fake2
-OUT = tempfile.mkdtemp(prefix="check_")
+
+# --- owner rules that broke before: checked on every change
 show = {"hospital": "St. Aurelia Medical Center", "unit": "5 East"}
+bible = lesson.new_bible(show)
+vance = lambda age: {"patient": {"name": "Mrs. Evelyn Vance", "age": age, "sex": "female", "story": "heart failure"}}
+lesson.PATIENTS.clear()
+first, again = lesson.patient_character(vance(78), 0), lesson.patient_character(vance(71), 2)
+assert (first["voice"], first["spec"]) == (again["voice"], again["spec"]) and "78" in again["role"], "a returning patient changed"
+assert lesson.patient_character({"patient": {"name": "Mrs. Ada Stone", "age": 70, "sex": "female"}}, 1, {first["voice"]})["voice"] != first["voice"]
+lesson._GUESTS[:] = [first]
+assert lesson._clean_line({"who": "patient", "text": "My gums bled."}, {first["id"]})["who"] == first["id"], "patient line read by the narrator"
+call = lesson._clean_line({"who": "marsha", "text": "Your call: what first?"}, {"marsha"})
+assert call["who"] == "narrator" and call["pause"], "Your call must pause"
+assert practice._clean([Q(1, True) | {"stem": "Which are objective? (Select all that apply.)"}])[0]["stem"] == "Which are objective?"
+from engine import clinical
+assert clinical._bp("His blood pressure is 92 over 54.") == "92/54" and clinical._bp("BP 118/76") == "118/76", "wrong numbers on screen"
+OUT = tempfile.mkdtemp(prefix="check_")
+
+class FakeYT:                                          # one playlist fails: the others still get the video, and it is retried
+    def __init__(self): self.has, self.fail = set(), True
+    def ensure_playlist(self, title, *a, **k): return title
+    def add_to_playlist(self, vid, pl):
+        if self.fail and pl.startswith("Health"): raise RuntimeError("409")
+        self.has.add((vid, pl))
+yt, st, rep = FakeYT(), {"history": [{"n": 2, "video_id": "v2", "classes": ["assessment", "fundamentals"]}]}, []
+main.file_in_playlists(yt, st, rep)
+assert len(yt.has) == 1 and rep and not st["history"][0]["playlists_ok"]
+yt.fail = False
+main.file_in_playlists(yt, st, rep)
+assert len(yt.has) == 2 and st["history"][0]["playlists_ok"]
 
 for website in (False, True):
     bible = lesson.new_bible(show)
     script = lesson.write_lesson(1, 12 if website else 17, "x", [], bible, None, website=website)
     assert len(script["cases"]) >= 2, "fewer than 2 cases"
+    assert any(q["type"] == "sata" for c in script["cases"] for q in c["questions"]), "no select-all question"
     if website:
         assert script["website"] and len(script["cases"]) == 2 and script["classes"] == [script["course"]]
         n = practice.make_practice(1, script, "x", os.path.join(OUT, "day1.pdf"))

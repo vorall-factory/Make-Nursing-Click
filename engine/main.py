@@ -5,6 +5,8 @@ python -m engine.main --dry-run --seconds 90   # test: render the first 90 s, no
 python -m engine.main --publish-now            # schedule this lesson ~20 min after upload instead of the next slot
 python -m engine.main --check                  # check every login
 python -m engine.main --website                # the members' website study day (unlisted video + practice PDF)
+python -m engine.main --remake 3               # make lesson 3 again with today's code and swap it in before it airs
+python -m engine.main --website --remake 1     # the same for a website study day
 
 OWNER RULES
 - 3 lessons a day (5:00 AM, 12:00 PM, 7:00 PM New York), 7 days a week, each with its own Short 2 hours later.
@@ -26,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import html
 import json
 import os
 import shutil
@@ -36,7 +39,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from . import curriculum, episode, gemini, google_io, lesson, practice, story
+from . import curriculum, episode, gemini, google_io, lesson, practice, sound, story
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 YT_SECRET = "YT_REFRESH_TOKEN"
@@ -47,6 +50,9 @@ OWNER_TZ = "America/New_York"
 OWNER_SLOTS = ["05:00", "12:00", "19:00"]
 SHORT_DELAY_H = 2
 AHEAD_H = 44                       # work up to 2 days ahead
+REVIEW_WAIT_H = 14                 # a lesson reviewed only by the lite model waits for the best one until this close to its slot
+REMAKE_MIN = 20                    # a scheduled video is only swapped if it is still this many minutes from going public
+SOUND_FOLDERS = ("hospital", "office", "quiet")
 
 AI_NOTE = "Lessons are created with AI tools for study purposes only. Always follow your instructor, your facility's policy and current references."
 NCLEX_NOTE = "NCLEX® is a registered trademark of the National Council of State Boards of Nursing (NCSBN). This channel is not affiliated with or endorsed by NCSBN."
@@ -151,6 +157,41 @@ def prepare_pictures(script: dict, bible: dict, model: str) -> None:
         print("[pictures] custom pictures skipped:", e)
 
 
+def load_sounds(drive, folder: str) -> None:
+    """The owner's own recordings (Drive: Make Nursing Click / sounds / hospital, office or quiet). Never stops a run."""
+    if not drive:
+        return
+    try:
+        top = drive.ensure_folder("sounds", folder)
+        for kind in SOUND_FOLDERS:
+            files = [f for f in drive.list_files(drive.ensure_folder(kind, top))
+                     if f["mimeType"].startswith(("audio/", "video/")) and int(f.get("size", 0)) < 40_000_000][:5]
+            for f in files:
+                with tempfile.NamedTemporaryFile() as tmp:
+                    drive.download(f["id"], tmp.name)
+                    print(f"[sound] {kind}: {f['name']} {'added' if sound.add_recording(kind, tmp.name) else 'could not be read'}")
+    except Exception as e:
+        print("[sound] recordings skipped:", e)
+
+
+def file_in_playlists(yt, state: dict, report: list[str]) -> None:
+    """Every recent lesson into the playlist of each of its classes. One playlist failing never stops the others, and a
+    lesson that missed one is repaired by the next run."""
+    for h in state["history"][-20:]:
+        if h.get("playlists_ok"):
+            continue
+        bad = []
+        for c in h.get("classes", []):
+            try:
+                for pl in class_playlists(yt, state, [c]):
+                    yt.add_to_playlist(h["video_id"], pl)
+            except Exception as e:
+                bad.append(f"{c}: {str(e)[:200]}")
+        h["playlists_ok"] = not bad
+        if bad:
+            report.append(f"<p>⚠️ Lesson {h['n']} is not in every playlist yet ({html.escape('; '.join(bad))}). The next run tries again.</p>")
+
+
 def class_playlists(yt, state: dict, classes: list[str]) -> list[str]:
     ids = state.setdefault("playlists", {})
     out = []
@@ -208,7 +249,9 @@ def run_website(args, cfg: dict, model: str, drive, folder, read, write, local: 
         story.make_plain(script, model)
         script["plain_checked"] = True
         write(draft_name, script)
+    lesson.sync_patients(script, bible)
     prepare_pictures(script, bible, model)
+    load_sounds(drive, folder)
     course = script.get("course") or script["classes"][0]
     course_name = lesson.CLASSES[course][0]
     name = f"Day {day:03d} - {script['curriculum_topic']}"[:120].replace("/", "-")
@@ -245,6 +288,10 @@ def run_website(args, cfg: dict, model: str, drive, folder, read, write, local: 
                   f"<a href='https://studio.youtube.com/video/{vid}/edit'>open in Studio</a></p>",
                   f"<p>Course: {course_name} · Practice PDF: {n_q} questions<br>"
                   f"Library: {curriculum.coverage([h.get('curriculum_topic', '') for h in wstate['history']])}</p>"]
+        light = lesson.light_reviews(script)
+        if light:
+            report.append("<p>⚠️ Please watch these cases: only the lighter model was free for their clinical review - "
+                          + html.escape("; ".join(light)) + "</p>")
         steps = [("thumbnail", lambda: yt.set_thumbnail(vid, jpg)),
                  ("playlists", lambda: [yt.add_to_playlist(vid, pl) for pl in website_playlists(yt, wstate, course)])]
         if drive:
@@ -257,13 +304,139 @@ def run_website(args, cfg: dict, model: str, drive, folder, read, write, local: 
             try:
                 step()
             except Exception as e:
-                report.append(f"<p>⚠️ {label} step skipped ({e}).</p>")
+                report.append(f"<p>⚠️ {label} step skipped ({html.escape(str(e))}).</p>")
         save()
         try:
             google_io.send_email(cfg["alert_email"], f"{SHOW}: website day {day} added", "".join(report))
         except Exception as e:
             print("[website] email failed:", e)
         print(f"[website] day {day} uploaded unlisted: {vid}")
+        return 0
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def post_short(yt, ep, script: dict, mp4: str, vid: str, slot: dt.datetime, tags: list, work: str):
+    """Cut, upload and schedule the lesson's Short 2 hours after it. Returns (video id, seconds, publish time)."""
+    sm = os.path.join(work, "short.mp4")
+    s0, sl = episode.short_window(ep, 0)
+    hook = script.get("youtube", {}).get("short_hook") or script["title"]
+    episode.short(mp4, s0, sl, hook, sm)
+    spub = (slot + dt.timedelta(hours=SHORT_DELAY_H)).astimezone(dt.timezone.utc)
+    meta = {"title": f"{hook} #nursingschool #shorts"[:100],
+            "description": f"▶️ Full lesson: https://youtu.be/{vid}\n\n{AI_NOTE}\n{NCLEX_NOTE}\n\n#shorts #MakeNursingClick #NursingSchool",
+            "tags": tags}
+    sid = yt.upload(sm, meta, spub.strftime("%Y-%m-%dT%H:%M:%SZ"), category_id="27", notify=False)
+    return sid, sl, spub
+
+
+def remake(args, cfg: dict, model: str, drive, folder, read, write, write_state, local: str) -> int:
+    """Make a video again from its saved script with today's code, then swap it in: the new one takes the same slot and
+    playlists, and the old one is set to private (never deleted). A corrected script in fixes/ is used when there is one.
+    A lesson that is already public, or about to be, is left alone."""
+    web, n = args.website, args.remake
+    kind, key = ("website", "day") if web else ("lesson", "n")
+    name = "website_state.json" if web else "state.json"
+    state = read(name, None) or {}
+    entry = next((h for h in state.get("history", []) if h.get(key) == n), None)
+    if not entry and not args.dry_run:
+        raise SystemExit(f"[remake] {kind} {n} was never made")
+    entry = entry or {}
+    fixed = os.path.join(ROOT, "fixes", f"{kind}_{n}.json")
+    script = json.load(open(fixed)) if os.path.exists(fixed) else read(f"draft_{kind}_{n}.json", None)
+    if not script:
+        raise SystemExit(f"[remake] no saved script for {kind} {n}")
+    slot = dt.datetime.fromisoformat(entry["publish_at"]) if entry.get("publish_at") else None
+    yt = None if args.dry_run else google_io.YouTube(YT_SECRET)
+
+    def can_swap(minutes: int) -> bool:
+        if web:
+            return True
+        left = slot - dt.datetime.now(dt.timezone.utc)
+        return left > dt.timedelta(minutes=minutes) and yt.status(entry["video_id"]).get("privacyStatus") == "private"
+
+    if yt and not can_swap(REMAKE_MIN + 60):
+        raise SystemExit(f"[remake] {kind} {n} is public or airs too soon to make again - left as it is")
+    print(f"[remake] {kind} {n}: \"{script['title']}\" ({'corrected script' if os.path.exists(fixed) else 'saved script'})")
+    bible = read("bible.json", None)
+    if not isinstance(bible, dict) or not bible.get("sets"):
+        bible = lesson.new_bible(cfg["show"])
+    fresh = lesson.new_bible(cfg["show"])
+    bible.update(characters=fresh["characters"], narrator_voice=fresh["narrator_voice"], hospital=fresh["hospital"])
+    lesson.sync_patients(script, bible)
+    prepare_pictures(script, bible, model)
+    load_sounds(drive, folder)
+    work = tempfile.mkdtemp(prefix="remake_")
+    try:
+        ep = episode.Episode(script, bible, cfg.get("fps", 24)).build()
+        wav, mp4, jpg = (os.path.join(work, x) for x in ("ep.wav", "ep.mp4", "thumb.jpg"))
+        ep.write_audio(wav)
+        ep.render(mp4, wav, seconds=args.seconds)
+        episode.thumbnail(script, bible, jpg)
+        if args.dry_run:
+            shutil.copy(mp4, os.path.join(local, f"{kind}_{n}.mp4"))
+            print(f"[remake] dry run done ({ep.total / 60:.1f} min)")
+            return 0
+        if not can_swap(REMAKE_MIN):
+            raise SystemExit(f"[remake] {kind} {n} is about to air - the new video was not uploaded")
+        meta_yt = script.get("youtube", {})
+        tags = yt_tags(meta_yt.get("tags", []), cfg.get("tag_fill"))
+        old, old_short = entry["video_id"], entry.get("short_id")
+        if web:
+            title = entry["title"]
+            text = "\n\n".join([f"Make Nursing Click members' study day {n}: {entry['curriculum_topic']} "
+                                f"({lesson.CLASSES[entry['course']][0]}).", AI_NOTE, NCLEX_NOTE, NOT_ADVICE])
+            vid = yt.upload(mp4, {"title": title, "tags": tags, "description": text}, None, category_id="27", notify=False)
+        else:
+            title = (meta_yt.get("title") or script["title"])[:100]
+            vid = yt.upload(mp4, {"title": title, "description": description(script, cfg), "tags": tags},
+                            slot.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), category_id="27")
+        entry.update(video_id=vid, title=title, replaced=entry.get("replaced", []) + [old])
+        if web:
+            entry["minutes"] = round(ep.total / 60, 1)
+        write_state_now = (lambda: write(name, state)) if web else (lambda: write_state(state))
+        write_state_now()                         # saved first: a later error can never cause a double upload
+        report = [f"<p>🔁 <b>{SHOW} {kind} {n} was made again: {html.escape(title)}</b> — "
+                  f"<a href='https://studio.youtube.com/video/{vid}/edit'>open in Studio</a></p>"]
+
+        def playlists():
+            for pl in (website_playlists(yt, state, entry["course"]) if web else class_playlists(yt, state, entry["classes"])):
+                yt.add_to_playlist(vid, pl)
+                yt.remove_from_playlist(old, pl)
+            entry["playlists_ok"] = True
+
+        def short():
+            entry["short_id"], _, _ = post_short(yt, ep, script, mp4, vid, slot, tags, work)
+            if old_short:
+                entry["replaced"].append(old_short)
+                yt.retire(old_short)
+
+        def drive_copy():
+            sub = drive.ensure_folder(lesson.CLASSES[entry["course"]][0], drive.ensure_folder(WEBSITE_FOLDER, folder))
+            entry["mp4_file_id"] = drive.upload_file(sub, mp4, f"Day {n:03d} - {entry['curriculum_topic']}"[:120].replace("/", "-") + ".mp4", "video/mp4")
+
+        def story_log():
+            for h in bible.get("story_log", []):
+                if h.get("n") == n:
+                    h.update(note=script.get("story_note", ""), open=script.get("teaser", ""))
+            write("bible.json", bible)
+
+        steps = [("old video set to private", lambda: yt.retire(old)), ("thumbnail", lambda: yt.set_thumbnail(vid, jpg)),
+                 ("playlists", playlists)] + ([("Drive copy", drive_copy)] if web else [("Short", short), ("story log", story_log)])
+        for label, step in steps:
+            try:
+                step()
+                report.append(f"<p>✅ {label}</p>")
+                print(f"[remake] {label}: done")
+            except Exception as e:
+                report.append(f"<p>⚠️ {label} did not work ({html.escape(str(e))}).</p>")
+                print(f"[remake] {label} FAILED: {e}")
+        write_state_now()
+        try:
+            google_io.send_email(cfg["alert_email"], f"{SHOW}: {kind} {n} replaced", "".join(report))
+        except Exception as e:
+            print("[remake] email failed:", e)
+        print(f"[remake] {kind} {n} is now {vid} (was {old})")
         return 0
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -285,6 +458,8 @@ def run(args) -> int:
     write = (lambda n, o: drive.write_json(folder, n, o)) if drive else (
         lambda n, o: json.dump(o, open(os.path.join(local, n), "w"), indent=1, ensure_ascii=False))
     write_state = (lambda o: None) if args.dry_run else (lambda o: write("state.json", o))
+    if args.remake:
+        return remake(args, cfg, model, drive, folder, read, write, write_state, local)
     if args.website:
         return run_website(args, cfg, model, drive, folder, read, write, local)
 
@@ -329,8 +504,18 @@ def run(args) -> int:
         story.make_plain(script, model)
         script["plain_checked"] = True
         write(draft_name, script)
+    if lesson.light_reviews(script):             # OWNER RULE - accuracy: the best model reviews a lesson before it airs
+        lesson.review_again(script, model)
+        write(draft_name, script)
+        if lesson.light_reviews(script) and not args.publish_now and not args.dry_run and slot - now > dt.timedelta(hours=REVIEW_WAIT_H):
+            write("bible.json", bible)
+            print("[engine] the best model has no free quota left for the clinical review - the script is saved, and the "
+                  "next run reviews and renders it (there is still time before its slot)")
+            return 0
+    lesson.sync_patients(script, bible)
     prepare_pictures(script, bible, model)
     write("bible.json", bible)
+    load_sounds(drive, folder)
 
     work = tempfile.mkdtemp(prefix="lesson_")
     try:
@@ -383,22 +568,14 @@ def run(args) -> int:
             yt.set_thumbnail(vid, jpg)
         except Exception as e:
             report.append(f"<p>⚠️ Thumbnail not set ({e}). Phone-verify the channel in YouTube Studio to allow custom thumbnails.</p>")
+        light = lesson.light_reviews(script)
+        if light:
+            report.append("<p>⚠️ Please watch these cases before it airs: only the lighter model was free for their clinical "
+                          "review - " + html.escape("; ".join(light)) + "</p>")
+        file_in_playlists(yt, state, report)
+        write_state(state)
         try:
-            for pl in class_playlists(yt, state, script.get("classes", [])):
-                yt.add_to_playlist(vid, pl)
-            write_state(state)
-        except Exception as e:
-            report.append(f"<p>⚠️ Playlist step skipped ({e}).</p>")
-        try:
-            sm = os.path.join(work, "short.mp4")
-            s0, sl = episode.short_window(ep, 0)
-            hook = meta_yt.get("short_hook") or script["title"]
-            episode.short(mp4, s0, sl, hook, sm)
-            spub = (slot + dt.timedelta(hours=SHORT_DELAY_H)).astimezone(dt.timezone.utc)
-            smeta = {"title": f"{hook} #nursingschool #shorts"[:100],
-                     "description": f"▶️ Full lesson: https://youtu.be/{vid}\n\n{AI_NOTE}\n{NCLEX_NOTE}\n\n#shorts #MakeNursingClick #NursingSchool",
-                     "tags": meta["tags"]}
-            sid = yt.upload(sm, smeta, spub.strftime("%Y-%m-%dT%H:%M:%SZ"), category_id="27", notify=False)
+            sid, sl, spub = post_short(yt, ep, script, mp4, vid, slot, meta["tags"], work)
             state["history"][-1]["short_id"] = sid
             write_state(state)
             report.append(f"<p>📱 Short ({sl:.0f} s) scheduled for {spub.astimezone(tz):%a %I:%M %p}.</p>")
@@ -420,6 +597,7 @@ def main():
     p.add_argument("--publish-now", action="store_true")
     p.add_argument("--check", action="store_true")
     p.add_argument("--website", action="store_true", help="make the members' website study day")
+    p.add_argument("--remake", type=int, help="make this lesson (or website day) again and swap it in")
     p.add_argument("--seconds", type=float)
     p.add_argument("--rewrite", action="store_true", help="ignore the saved draft and write the lesson again")
     args = p.parse_args()

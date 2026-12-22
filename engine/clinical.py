@@ -44,7 +44,7 @@ def _num(text: str, rx: str, default: str) -> str:
     m = re.search(rx, text or "", re.I)
     return m.group(1) if m else default
 
-def _bp(text): return _num(text, r"\b(\d{2,3}\s*/\s*\d{2,3})\b", "118/76").replace(" ", "")
+def _bp(text): return re.sub(r"\s*(?:/|over)\s*", "/", _num(text, r"\b(\d{2,3}\s*(?:/|over)\s*\d{2,3})\b", "118/76"))   # "92 over 54" too
 def _glucose(text): return _num(text, r"(?:sugar|glucose|bg|fingerstick|accu-?chek)[^0-9]{0,20}(\d{2,3})", "142")
 def _spo2(text): return _num(text, r"(?:sat|spo2|oxygen|o2)[^0-9]{0,20}(\d{2,3})\s*%?", "97")
 def _hr(text): return _num(text, r"(?:heart rate|hr|pulse)[^0-9]{0,15}(\d{2,3})", "88")
@@ -349,7 +349,7 @@ def _sick_look(name: str, text: str) -> tuple[str, bool]:
     """The patient's face matches the numbers in the line: (expression, sweating)."""
     try:
         g = int(_glucose(text)) if re.search(r"sugar|glucose|fingerstick", text, re.I) else 100
-        sys_bp = int(_bp(text).split("/")[0]) if re.search(r"\d{2,3}\s*/\s*\d{2,3}", text) else 120
+        sys_bp = int(_bp(text).split("/")[0]) if re.search(r"\d{2,3}\s*(?:/|over)\s*\d{2,3}", text) else 120
         sat = int(_spo2(text)) if re.search(r"sat|spo2|oxygen", text, re.I) else 98
     except ValueError:
         g, sys_bp, sat = 100, 120, 98
@@ -498,8 +498,8 @@ def _closeup(kind, t, text, r=250):
         _dev_screen(ctx, c, c - 20, 320, 220, "SpO2", f"{v}%", "pulse ox", col)
         _ecg(ctx, c - 160, c + 110, 320, 80, t, TEAL)
     elif kind == "pump":
-        rate = _num(text, r"(\d{1,4})\s*(?:ml|mL)\s*(?:/|an?|per)\s*h", "125")
-        _dev_screen(ctx, c, c - 30, 330, 220, "RATE", rate, "mL/hr")
+        rate = _num(text, r"(\d{1,4})\s*(?:ml|mL)\s*(?:/|an?|per)\s*h", "")
+        _dev_screen(ctx, c, c - 30, 330, 220, "RATE", rate or "---", "mL/hr" if rate else "as ordered")   # never a made-up rate
         for k, col in enumerate(("#27ae60", "#f2c94c", "#e74c3c")):
             ctx.rectangle(c - 150 + k * 110, c + 120, 80, 50); paint(ctx, hx(col), INK, 3)
     elif kind == "pen":
@@ -745,7 +745,7 @@ def compose(name: str, t: float, opts: dict, bg: np.ndarray, nurse: dict) -> np.
     hand_pt = None
     if pmode == "bed":
         _alpha_paste(f, _bed_back(), 0, 0)
-        body, hip_y, hands = _patient_in_bed(patient_spec(seed, elder=opts.get("elder") or set_id in ELDER_SETS), t, expr)
+        body, hip_y, hands = _patient_in_bed(opts.get("patient") or patient_spec(seed, elder=opts.get("elder") or set_id in ELDER_SETS), t, expr)
         ox = BED_X - _dw(body) / 2
         oy = BED_TOP + 70 - hip_y                          # hips on the mattress, back against the raised head
         _alpha_paste(f, body, ox, oy)
@@ -758,13 +758,13 @@ def compose(name: str, t: float, opts: dict, bg: np.ndarray, nurse: dict) -> np.
     elif pmode == "floor":                               # resident sitting on the floor beside the bed, legs toward us
         _alpha_paste(f, _bed_back(), 0, 0)
         _alpha_paste(f, _bed_front(), 0, 0)
-        body, hip_y, hands = _patient_in_bed(patient_spec(seed, elder=True), t, "worried", 980)
+        body, hip_y, hands = _patient_in_bed(opts.get("patient") or patient_spec(seed, elder=True), t, "worried", 980)
         ox, oy = 700 - _dw(body) / 2, 1075 - _dh(body)
         _alpha_paste(f, body, ox, oy)
         target = (640, oy + _dh(body) * 0.3)
         nx = 1500
     elif pmode == "walker":                              # older adult with a walker, nurse beside on the weak side
-        img, an = _person(patient_spec(seed, elder=True), "stand", expr, 0, (t % 4.3) < 0.14, 1.0, 780)
+        img, an = _person(opts.get("patient") or patient_spec(seed, elder=True), "stand", expr, 0, (t % 4.3) < 0.14, 1.0, 780)
         px = 760 + int(min(1.0, t / 6.0) * 120)
         _alpha_paste(f, img, px - an["feet"][0], 1050 - an["feet"][1])
         surf, ctx, rx, ry = _region(px - 200, 610, px + 200, 1080)   # the walker frame in front of them
@@ -778,7 +778,7 @@ def compose(name: str, t: float, opts: dict, bg: np.ndarray, nurse: dict) -> np.
         target = None
         nx = px + 330
     elif pmode in ("stand", "child"):
-        img, an = _person(patient_spec(seed, pmode == "child", opts.get("elder") or set_id in ELDER_SETS), "stand", expr, 0, (t % 4.3) < 0.14, 1.0,
+        img, an = _person(opts.get("patient") or patient_spec(seed, pmode == "child", opts.get("elder") or set_id in ELDER_SETS), "stand", expr, 0, (t % 4.3) < 0.14, 1.0,
                                  560 if pmode == "child" else 800)
         px = 700
         _alpha_paste(f, img, px - an["feet"][0], 1050 - an["feet"][1])

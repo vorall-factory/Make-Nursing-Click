@@ -20,6 +20,15 @@ URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateC
 KEY_SECRETS = ("GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3")
 MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-pro-latest"]
 USED_UP = "429"
+# OWNER RULE - accuracy first: the free limit on the best model is small, so it is kept for the clinical reviews.
+# Everything else (light=True) is written with the lite model first; the strong reviewer then corrects it.
+LITE = "gemini-flash-lite-latest"
+_spent: set[str] = set()          # models with no quota left on any key: not tried again in this run (no more waiting)
+LAST: dict = {}                   # {"model": the model that gave the latest answer}
+
+
+def last_was_lite() -> bool:
+    return "lite" in LAST.get("model", "")
 
 
 def keys() -> list[str]:
@@ -27,22 +36,27 @@ def keys() -> list[str]:
     return list(dict.fromkeys(k for k in (os.environ.get(s, "").strip() for s in KEY_SECRETS) if k))
 
 
-def ask(prompt: str, model: str = "gemini-flash-latest", temperature: float = 1.0) -> dict | None:
+def ask(prompt: str, model: str = "gemini-flash-latest", temperature: float = 1.0, light: bool = False) -> dict | None:
     all_keys = keys()
     if not all_keys:
         return None
     errors = []
-    for m in dict.fromkeys([model] + MODELS):
+    order = list(dict.fromkeys(([LITE] if light else []) + [model] + MODELS))
+    for m in [x for x in order if x not in _spent] or order:
         for round_no in (1, 2):
             reasons = []
             for n, key in enumerate(all_keys, 1):
                 answer, reason = _try(m, key, prompt, temperature)
                 if answer is not None:
                     print(f"[gemini] {m} (key {n}): answered", flush=True)
+                    LAST["model"] = m
+                    _spent.discard(m)
                     return answer
                 reasons.append(reason)
                 errors.append(f"{m} (key {n}): {_hide(reason, all_keys)}")
             if round_no == 2 or any(r != USED_UP for r in reasons):
+                if all(r == USED_UP for r in reasons):
+                    _spent.add(m)
                 break
             print(f"[gemini] {m}: every key is busy - waiting a minute before the next model", flush=True)
             time.sleep(60)

@@ -1,10 +1,12 @@
 """Sound design made in code: background ambience per location + sound effects + stings.
 
 All audio is mono float32 at SR. Ambience is kept low so dialogue always stays clear.
-Real recordings can be added later: files in the Drive library folder sounds/<ambience>/ are
-mixed in over the coded ambience (e.g. sounds/restaurant/chatter.mp3).
+Real recordings: audio files the owner drops in Drive, "Make Nursing Click / sounds / <ambience>" (hospital, office
+or quiet), are looped softly under the coded ambience. No files there = the coded sounds alone.
 """
 from __future__ import annotations
+
+import subprocess
 
 import numpy as np
 from scipy.signal import butter, lfilter
@@ -65,6 +67,37 @@ def place(buf, clip, t, gain=1.0):
 
 
 # ------------------------------------------------------------------ ambience beds
+RECORDINGS: dict[str, list[np.ndarray]] = {}      # ambience -> the owner's recordings, ready to loop
+REC_LEVEL = 0.018                                  # how loud a recording sits (RMS): always well under the voices
+
+
+def add_recording(kind: str, path: str, max_seconds: int = 180) -> bool:
+    """Decode an audio file (mp3, wav, m4a...) and keep it for that ambience. False if it can't be used."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-t", str(max_seconds), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
+                       capture_output=True)
+    a = np.frombuffer(r.stdout, np.float32)
+    rms = float(np.sqrt(np.mean(a ** 2))) if len(a) else 0.0
+    if r.returncode or len(a) < SR * 3 or rms < 1e-5:
+        return False
+    RECORDINGS.setdefault(kind, []).append(np.clip(a * (REC_LEVEL / rms), -0.25, 0.25))
+    return True
+
+
+def _recording(kind: str, n: int, seed: int) -> np.ndarray:
+    """n samples of one of the ambience's recordings, looped with a one-second crossfade."""
+    clips = RECORDINGS[kind]
+    a = clips[seed % len(clips)]
+    f = SR
+    out, fade, t = np.zeros(n + len(a), np.float32), np.linspace(0, 1, f, dtype=np.float32), 0
+    loop = a.copy()
+    loop[:f] *= fade
+    loop[-f:] *= fade[::-1]
+    while t < n:
+        out[t:t + len(loop)] += loop
+        t += len(loop) - f
+    return out[:n]
+
+
 def ambience(kind: str, dur: float, seed: int = 0) -> np.ndarray:
     n = int(dur * SR)
     rng = _rng(seed)
@@ -137,6 +170,8 @@ def ambience(kind: str, dur: float, seed: int = 0) -> np.ndarray:
     elif kind == "park":
         out += (_bp(noise(dur, seed + 5), 300, 2000) * 0.01).astype(np.float32)
         out += birds(dur, seed)
+    if RECORDINGS.get(kind):
+        out += _recording(kind, n, seed)
     return out
 
 

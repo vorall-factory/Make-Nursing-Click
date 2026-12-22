@@ -43,7 +43,7 @@ def _as_dict(out, key: str | None = None) -> dict:
 
 
 def _ask(prompt: str, model: str, temperature: float = 1.0, key: str | None = None) -> dict:
-    out = _as_dict(ask(prompt, model, temperature), key)
+    out = _as_dict(ask(prompt, model, temperature, light=True), key)
     if not out:
         raise RuntimeError("Gemini did not answer (writers' room)")
     return out
@@ -66,15 +66,6 @@ def _fix_set(st: dict) -> dict:
     if sp.get("front") not in sets.FRONT_PROPS:
         sp["front"] = "none"
     return st
-
-
-# ------------------------------------------------------------------ bible
-
-
-# ------------------------------------------------------------------ season plan
-
-
-# ------------------------------------------------------------------ episode
 
 
 # ---------------------------------------------------------------- OWNER RULE: sense of time
@@ -196,7 +187,7 @@ PICTURES TO DESIGN: {json.dumps(reqs, ensure_ascii=False)}
 Return JSON: {{"pictures": [{{"n": number, "slug": "short_snake_case_name", "background": "...",
  "parts": [{{"type": "...", "x": 0.5, "y": 0.9, "size": 1, "color": "#hex or omit", "skin": "#hex or omit",
  "pose": "stand", "facing": "right", "motion": "none", "text": "", "angle": 0}}], "sound": "one sound or ''",
- "caption": "optional 1-4 word on-screen label or ''"}}]}}""", model, 0.6)
+ "caption": "optional 1-4 word on-screen label or ''"}}]}}""", model, 0.6, light=True)
         got = {p.get("n"): p for p in _as_dict(out, "pictures").get("pictures", []) if isinstance(p, dict)}
         for i, (ln, sc) in enumerate(need):
             spec = moments.clean_spec(got.get(i))

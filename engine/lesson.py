@@ -23,7 +23,7 @@ import re
 
 from . import curriculum
 from . import sets as sets_mod
-from . import moments, puppet
+from . import gemini, moments, puppet
 from .gemini import ask
 from .plain import RULE as PLAIN_RULE
 
@@ -200,8 +200,9 @@ def _obj(out, key: str | None = None) -> dict:
     return {}
 
 
-def _ask(prompt: str, model: str, temperature: float = 0.9, key: str | None = None) -> dict:
-    out = _obj(ask(prompt, model, temperature), key)
+def _ask(prompt: str, model: str, temperature: float = 0.9, key: str | None = None, strong: bool = False) -> dict:
+    """strong=True: the best model first (clinical reviews). Everything else starts with the lite model."""
+    out = _obj(ask(prompt, model, temperature, light=not strong), key)
     if not out:
         raise RuntimeError("Gemini did not answer (lesson writer)")
     return out
@@ -225,19 +226,62 @@ PATIENT_VOICES = {"female": ["af_kore", "af_nova", "af_river", "bf_emma", "af_je
                   "male": ["am_adam", "am_fenrir", "am_puck", "bm_lewis", "bm_daniel"]}
 
 
-def patient_character(case: dict, k: int) -> dict:
-    """The case's patient as a speaking character: name, voice by sex, a gown and socks, older look when 65+."""
+# OWNER RULE - the same patient is always the same person: every patient the show has met is kept in the bible
+# ("patients") with their voice, look, age and sex, and used again whenever that name comes back.
+PATIENTS: dict[str, dict] = {}
+
+
+def _patient_key(name: str, sex: str) -> str:
+    return re.sub(r"[^a-z]", "", name.lower().split()[-1] if name.split() else "") + "-" + sex[0]
+
+
+def patient_character(case: dict, k: int, used: set | None = None) -> dict:
+    """The case's patient as a speaking character. A returning patient keeps their voice, look and age; a new one gets
+    a voice by sex (not one already used in this lesson) and a gown and socks, with an older look when 65+."""
     from .clinical import patient_spec
     p = case.get("patient") if isinstance(case.get("patient"), dict) else {}
     sex = "male" if str(p.get("sex", "")).lower().startswith("m") else "female"
     age = int(p["age"]) if str(p.get("age", "")).isdigit() else 50
     name = str(p.get("name") or ("Mr. Davis" if sex == "male" else "Mrs. Alvarez"))[:28]
-    seed = sum(map(ord, name)) + k
-    spec = patient_spec(seed, child=age < 13, elder=age >= 65, male=sex == "male")
-    voices = PATIENT_VOICES[sex]
+    key = _patient_key(name, sex)
+    known = PATIENTS.get(key)
+    if not known or (known["age"] < 13) != (age < 13):         # a child and an adult with one last name are two people
+        seed = sum(map(ord, name))
+        voices = PATIENT_VOICES[sex]
+        order = voices[seed % len(voices):] + voices[:seed % len(voices)]
+        known = {"name": name, "age": age, "sex": sex, "voice": next((v for v in order if v not in (used or set())), order[0]),
+                 "spec": patient_spec(seed, child=age < 13, elder=age >= 65, male=sex == "male")}
+        PATIENTS[key] = known
+    age = known["age"]
+    if isinstance(case.get("patient"), dict):
+        case["patient"]["age"] = age                            # the script says the same age as last time
+    if p.get("story"):
+        known["story"] = str(p["story"])[:160]
     return {"id": f"patient{k + 1}", "name": name, "role": f"patient, {age}, {p.get('story', '')}"[:120],
-            "voice": voices[seed % len(voices)], "speed": 0.95 if age >= 65 else 1.0, "color": "#7d8a99",
-            "spec": spec, "guest": True}
+            "voice": known["voice"], "speed": 0.95 if age >= 65 else 1.0, "color": "#7d8a99",
+            "spec": dict(known["spec"]), "guest": True}
+
+
+def sync_patients(script: dict, bible: dict) -> None:
+    """Before every render: a saved draft's patients get the voice and look the show knows them by."""
+    PATIENTS.clear()
+    PATIENTS.update(bible.setdefault("patients", {}))
+    used: set = set()
+    for k, c in enumerate(script.get("cases", [])):
+        g = c.get("patient_char")
+        if not isinstance(g, dict):
+            continue
+        m = re.search(r"patient, (\d+)", g.get("role", ""))
+        sex = "male" if g.get("voice", "")[1:2] == "m" else "female"
+        fresh = patient_character({"patient": {"name": g["name"], "age": m.group(1) if m else 50, "sex": sex}}, k, used)
+        g.update(voice=fresh["voice"], spec=fresh["spec"], speed=fresh["speed"])
+        used.add(g["voice"])
+    script["guests"] = [c["patient_char"] for c in script.get("cases", []) if c.get("patient_char")]
+    bible["patients"] = dict(PATIENTS)
+
+
+def _known_patients() -> str:
+    return "; ".join(f"{p['name']} ({p['age']}, {p['sex']}: {p.get('story', '')})" for p in list(PATIENTS.values())[-15:]) or "none yet"
 
 
 def _sets_text() -> str:
@@ -266,7 +310,7 @@ to a harder judgment, and there is no continuing-story teaser."""
 
 
 def plan(model: str, minutes: float, done_topics: list[str], focus: tuple[str, str], story: list | None = None,
-         website: bool = False) -> dict:
+         website: bool = False, next_topic: str = "") -> dict:
     """Outline today's lesson around the program topic in `focus` (course key, topic).
     website=True: a members' study day - one class, the topic only, no story thread."""
     rnd = random.Random()
@@ -282,6 +326,8 @@ CLASS OPTIONS (key: name: example topics): {_j({k: [CLASSES[k][0], seeds[k]] for
 ALL CLASS KEYS: {list(CLASSES)}
 RECENT LESSONS (use new angles): {done_topics[-30:]}
 THE STORY SO FAR on the unit (continue a thread when it fits the topic - a returning patient, a nurse's storyline): {_j((story or [])[-6:])}
+The last entry's "open" line was promised to viewers: when it fits today's topic, one case delivers it.
+PATIENTS THE SHOW KNOWS (a returning patient keeps this exact name and age; a new patient needs a new last name): {_known_patients()}
 
 TODAY'S PROGRAM TOPIC (required): "{topic}" from {CLASSES[key][0]}. Build the whole lesson around it.
 {WEBSITE_RULE if website else ""}
@@ -305,7 +351,7 @@ Return JSON:
               "key_point": "the nursing judgment this case teaches"}} ],
   "recap_points": ["3-4 short think-like-a-nurse takeaways"],
   "story_note": "one sentence: what happened in this episode's story (for the next episodes)",
-  "teaser": "one sentence teasing what happens next on the unit (an open thread for a later episode)"}}
+  "teaser": "{f'one sentence starting with Next time, that teases a moment on the unit about the NEXT lesson, whose topic is: {next_topic}. Promise nothing else' if next_topic else 'leave empty'}"}}
 Each case has 1-3 steps (a step can be later the same shift or the next shift)."""
     out = _ask(prompt, model, 1.0)
     if website:
@@ -361,8 +407,41 @@ Return JSON: {{"lines": [...]}}"""
     return [ln for ln in out.get("lines", []) if isinstance(ln, dict) and str(ln.get("text", "")).strip()]
 
 
-def write_case(pl: dict, case: dict, k: int, model: str) -> dict:
-    pat = patient_character(case, k)
+MIN_CASE_WORDS, MIN_CASE_QUESTIONS = 330, 2
+
+
+def _size(written: dict) -> tuple[int, int]:
+    """(questions, spoken words) of a case."""
+    return len(written["questions"]), sum(len(l["text"].split()) for s in written["scenes"] for l in s["lines"])
+
+
+def _has_sata(written: dict) -> bool:
+    return any(q["type"] == "sata" for q in written["questions"])
+
+
+def add_sata(written: dict, model: str) -> None:
+    """OWNER RULE: every lesson has a select-all-that-apply question. Rewrites the case's last question as one (it goes
+    through the clinical review afterwards like everything else). Never raises: the old question stays if it fails."""
+    if not written["questions"] or _has_sata(written):
+        return
+    old = written["questions"][-1]
+    try:
+        out = _ask(f"""Rewrite this nursing exam question as an NCLEX-style SELECT ALL THAT APPLY question on the same
+decision and the same patient. Exactly four options; two or three are correct. Textbook-standard facts only.
+QUESTION: {_j(old)}
+THE CASE: {_j(written["scenes"])}
+Return JSON: {{"stem": "one or two sentences ending in Select all that apply.", "options": ["four options, no letters"],
+ "answer": [index numbers of the correct options, 0-3], "rationale": "2-3 plain sentences"}}""", model, 0.5)
+        new = _clean_case({"scenes": written["scenes"], "questions": [dict(out, type="sata", after_scene=old["after_scene"])]},
+                          {"set": written["scenes"][0]["set"]}, written.get("patient_char"))["questions"]
+        if new and len(new[0]["answer"]) in (2, 3) and new[0]["rationale"]:
+            written["questions"][-1] = new[0]
+    except Exception as e:
+        print("[lesson] select-all question skipped:", e)
+
+
+def write_case(pl: dict, case: dict, k: int, model: str, used: set | None = None) -> dict:
+    pat = patient_character(case, k, used)
     prompt = f"""Write case {k + 1} of "Make Nursing Click": "{pl['title']}" (topic: {pl['topic']}).
 {RULES}
 CAST: {_cast_text([pat])}
@@ -377,10 +456,11 @@ naturally along the way (who/what first, an order to check, a change in the pati
  - {case['nurse']} and {case['helper']} work the case together; at the first decision {case['helper']} answers {'correctly, explaining why' if case.get('helper_right', True) else 'WRONG at first (a common student mistake); then someone corrects it clearly with the reason'}.
  - later scenes continue the same patient ("Later that night...") as the situation changes.
  - {('DOCTOR: ' + case['doctor'] + ' is in this case - e.g. gives a verbal/phone/written order or gets an SBAR call. One decision is what the nurse checks or does FIRST with that order, from the angle: ' + str(case.get('angle', ''))) if case.get('doctor') else 'Angle: ' + str(case.get('angle', 'priority'))}
- - right before a decision, add the narrator's "Your call" line with "pause": true.
+ - right before a decision, add the narrator's "Your call" line with "pause": true (always who="narrator").
 "questions": ONE NCLEX-style question per decision (2-3 in the case), with "after_scene": the index of the scene where
  that decision happens (0, 1, 2...). The video shows it right after that scene. The question tests the decision that was
  just made, asked the way nursing school and the NCLEX ask it. Its rationale ends with one sentence on how exams ask it.
+ At least ONE of the questions is "type": "sata" (select all that apply) with two or three correct options (owner rule).
 BEFORE each question there is NO classroom intro. Instead (owner rule):
  - "reflect": 1-2 narrator lines, still inside the hospital moment, that reflect on what just happened and quickly
    explain the nurse's decision and why it was right (or why the first answer was wrong).
@@ -403,6 +483,8 @@ def _speaker(raw, ids: set) -> str:
     w = str(raw or "").strip()
     if w in ids or w == NARRATOR:
         return w
+    if _GUESTS and re.match(r"(the )?(patient|client|resident|pt)\b|patient\d", w.lower()):
+        return _GUESTS[0]["id"]                       # "patient" / a wrong patient number: never the narrator's voice
     low = re.sub(r"^(nurse|dr\.?|doctor)\s+", "", w.lower()).strip()
     for c in CAST + [p for p in _GUESTS if p.get("id") in ids]:
         names = {c["id"], c.get("name", "").lower(), *c.get("name", "").lower().replace("dr.", "").split()}
@@ -422,6 +504,9 @@ def _clean_line(ln: dict, ids: set) -> dict | None:
     if not str(ln["text"]).strip():
         return None
     who = _speaker(ln["who"], ids)
+    your_call = bool(re.match(r"\s*your call\b", str(ln["text"]), re.I))
+    if your_call:                                     # owner rule: the narrator hands the decision over, then it pauses
+        who = NARRATOR
     out = {"who": who, "text": re.sub(r"\s+", " ", str(ln["text"])).strip(),
            "expr": ln.get("expr") if ln.get("expr") in puppet.EXPRS else "neutral",
            "pose": ln.get("pose") if ln.get("pose") in puppet.POSES else "stand", "style": "say"}
@@ -432,7 +517,7 @@ def _clean_line(ln: dict, ids: set) -> dict | None:
         out["moment"], out["picture"] = "custom", str(ln["picture"]).strip()
     if ln.get("sfx"):
         out["sfx"] = str(ln["sfx"])
-    if ln.get("pause") is True and who == NARRATOR:
+    if (ln.get("pause") is True or your_call) and who == NARRATOR:
         out["pause"] = True
     return out
 
@@ -514,6 +599,7 @@ Check every line, exam explanation, question, answer key and rationale for:
  - any dose that is not a standard textbook dose (remove or replace with the action, e.g. "hold and call the provider")
  - wrong priority (ABCs, safety, Maslow), wrong first action, wrong delegation/scope
  - a coworker's wrong answer that is NOT clearly corrected
+ - vital signs or labs in the story that do not fit the treatment given (e.g. fluids, electrolytes, drug choice)
  - answer keys that are wrong, ambiguous (two best answers) or don't match the rationale
  - anything that sounds like personal medical advice to viewers, or graphic content
  - lines a listener could not follow (too hard), keeping the correct medical term with a plain explanation
@@ -521,7 +607,7 @@ CASE: {_j(written)}
 Return JSON: {{"ok": true|false (true only if the case is accurate as returned), "issues": ["each problem you found"],
  "case": {{the full corrected case in exactly the same shape: "scenes", "questions" (keep each question's "after_scene")}} }}
 If something cannot be made accurate, delete it from the case."""
-    out = _ask(prompt, model, 0.2, "case")
+    out = _ask(prompt, model, 0.2, "case", strong=True)
     fixed = out.get("case") if isinstance(out.get("case"), dict) else None
     issues = [str(x) for x in out.get("issues", []) if str(x).strip()]
     if fixed:
@@ -564,6 +650,7 @@ Return JSON: {{"title": "max 90 chars, searchable (what students type) + curiosi
  "tags": ["12-18 tags students search"], "hashtags": ["#NCLEX", "#NursingSchool", "one topic hashtag"],
  "thumb_text": "2-4 punchy words for the thumbnail (e.g. 'HOLD OR GIVE?')", "short_hook": "a 5-8 word Short title"}}"""
     out = _ask(prompt, model, 0.8)
+    out["tags"] = [t for t in out.get("tags", []) if not re.search(r"\b20\d\d\b", str(t))]      # no old years in tags
     out["title"] = str(out.get("title") or pl["title"])[:95]
     return out
 
@@ -576,9 +663,13 @@ def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bib
     KNOWN_SETS[:] = list((bible or {}).get("sets") or FIXED_SETS)
     focus = curriculum.next_topic(done_topics)
     print(f"[lesson] program topic: {focus[1]} ({CLASSES[focus[0]][0]}) - {curriculum.coverage(done_topics)}")
-    pl = plan(model, minutes, done_topics, focus, None if website else story, website)
+    PATIENTS.clear()
+    PATIENTS.update((bible or {}).get("patients") or {})
+    following = "" if website else curriculum.next_topic(done_topics + [focus[1]])[1]     # the teaser promises what really comes
+    pl = plan(model, minutes, done_topics, focus, None if website else story, website, following)
     if bible is not None:
         bible["sets"] = list(KNOWN_SETS)
+    voices_used: set = set()
     print(f"[lesson] Ep{n}: \"{pl['title']}\" ({pl['topic']}; {', '.join(pl['classes'])}), {len(pl['cases'])} cases planned")
     intro = [x for x in (_clean_line(l, {MARSHA}) for l in write_intro(pl, model)) if x]
     for ln in intro:
@@ -587,16 +678,23 @@ def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bib
     for k, case in enumerate(pl["cases"]):
         if website and len(cases) == 2:                       # 2 cases fit the ~12-minute members' video
             break
-        written = write_case(pl, case, k, model)
-        if not written["scenes"] or not written["questions"]:
-            written = write_case(pl, case, k, model)          # one more try for an empty answer
+        written = write_case(pl, case, k, model, voices_used)
+        n_q, n_w = _size(written)
+        if n_q < MIN_CASE_QUESTIONS or n_w < MIN_CASE_WORDS:   # empty or too thin: one more try, the fuller one is kept
+            print(f"[lesson] case {k + 1} is thin ({n_q} questions, {n_w} words) - writing it once more")
+            again = write_case(pl, case, k, model, voices_used)
+            if again["scenes"] and (min(_size(again)[0], 2), _size(again)[1]) > (min(n_q, 2), n_w):
+                written = again
         if not written["scenes"]:
             continue
+        voices_used.add(written["patient_char"]["voice"])
+        if not any(_has_sata(c) for c in cases):
+            add_sata(written, model)
         ok, fixed, issues = review_case(pl, written, model)
         if not ok:                                            # second review of the corrected case
             ok, fixed, issues2 = review_case(pl, fixed, model)
             issues += issues2
-        review_log.append({"case": written["title"], "cleared": ok, "issues": issues})
+        review_log.append({"case": written["title"], "cleared": ok, "issues": issues, "light": gemini.last_was_lite()})
         if ok and fixed["questions"]:
             cases.append(fixed)
         else:
@@ -612,6 +710,8 @@ def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bib
               "teaser": str(pl.get("teaser") or "")[:200],
               "guests": [c["patient_char"] for c in cases if c.get("patient_char")], "website": website,
               "course": focus[0]}
+    if bible is not None:
+        bible["patients"] = dict(PATIENTS)
     script["scenes"] = [sc for c in cases for sc in c["scenes"]]   # flat list (thumbnail, history, pictures)
     words = sum(len(l["text"].split()) for l in intro + recap) + sum(
         len(l["text"].split()) for c in cases for sc in c["scenes"] for l in sc["lines"]) + sum(
@@ -620,3 +720,33 @@ def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bib
     script["words"] = words
     print(f"[lesson] {len(cases)} cases cleared the clinical review; {words} words (~{words / WPM:.1f} min + countdowns)")
     return script
+
+
+def light_reviews(script: dict) -> list[str]:
+    """Cases whose clinical review came from the lite model (the best one had no free quota left)."""
+    return [r["case"] for r in script.get("review", []) if r.get("light") and r.get("cleared")]
+
+
+def review_again(script: dict, model: str) -> None:
+    """A saved draft whose reviews were light: those cases are reviewed again, now with the best model if it has room."""
+    todo = light_reviews(script)
+    kept = []
+    for c in script["cases"]:
+        if c["title"] in todo:
+            ok, fixed, issues = review_case(script, c, model)
+            strong = not gemini.last_was_lite()
+            if strong and not ok:
+                ok, fixed, more = review_case(script, fixed, model)
+                issues += more
+            log = next(r for r in script["review"] if r["case"] == c["title"])
+            if strong:
+                log.update(cleared=ok and bool(fixed["questions"]), light=False, issues=log["issues"] + issues)
+                print(f"[lesson] '{c['title']}' reviewed again with the best model: {'cleared' if log['cleared'] else 'dropped'}")
+                if not log["cleared"]:
+                    continue
+                c = fixed
+        kept.append(c)
+    if len(kept) < 2:
+        raise RuntimeError("fewer than 2 cases passed the stronger clinical review - writing a new episode")
+    script["cases"] = kept
+    script["scenes"] = [sc for c in kept for sc in c["scenes"]]

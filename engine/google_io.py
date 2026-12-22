@@ -1,9 +1,9 @@
 """Google Drive, YouTube and Gmail access.
 
 Secrets (set once in GitHub -> Settings -> Secrets and variables -> Actions):
-  GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET  - the "DFZ Engine" OAuth client (Vorall project)
-  DFZ_DRIVE_REFRESH_TOKEN  - jimmy@voralltech.com: Drive library + email notice
-  DFZ_YT_REFRESH_TOKEN     - signed in with the Discipline Frequency Zone channel selected
+  GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET  - the OAuth client of this channel's own Google project
+  DRIVE_REFRESH_TOKEN  - jimmy@voralltech.com: Drive library + email notice
+  YT_REFRESH_TOKEN     - signed in with the Make Nursing Click channel selected
 """
 from __future__ import annotations
 
@@ -96,8 +96,14 @@ class Drive:
             _, resp = req.next_chunk(num_retries=5)
         return resp["id"]
 
-    def delete(self, file_id: str):
-        self.svc.files().delete(fileId=file_id, supportsAllDrives=True).execute(num_retries=3)
+    def list_files(self, folder_id: str) -> list[dict]:
+        return self.svc.files().list(q=f"'{folder_id}' in parents and trashed = false", fields="files(id,name,mimeType,size)",
+                                     orderBy="name", pageSize=50, supportsAllDrives=True,
+                                     includeItemsFromAllDrives=True).execute(num_retries=3)["files"]
+
+    def download(self, file_id: str, path: str):
+        with open(path, "wb") as f:
+            f.write(self.svc.files().get_media(fileId=file_id, supportsAllDrives=True).execute(num_retries=3))
 
     def write_json(self, folder_id: str, name: str, obj):
         body = io.BytesIO(json.dumps(obj, indent=1).encode())
@@ -227,7 +233,28 @@ class YouTube:
     def set_thumbnail(self, video_id: str, jpg: str):
         self.svc.thumbnails().set(videoId=video_id, media_body=MediaFileUpload(jpg, mimetype="image/jpeg")).execute(num_retries=3)
 
+    def status(self, video_id: str) -> dict:
+        """{"privacyStatus": ..., "publishAt": ...} of a video, {} if it is gone."""
+        r = self.svc.videos().list(part="status", id=video_id).execute(num_retries=3)
+        return r["items"][0]["status"] if r.get("items") else {}
+
+    def retire(self, video_id: str):
+        """Take a replaced video out of the way without deleting it: private, and its publish time removed."""
+        self.svc.videos().update(part="status", body={"id": video_id, "status": {
+            "privacyStatus": "private", "selfDeclaredMadeForKids": False}}).execute(num_retries=3)
+
+    def in_playlist(self, video_id: str, playlist_id: str) -> list[str]:
+        """The playlist entries that hold this video (empty: it is not in there)."""
+        r = self.svc.playlistItems().list(part="id", playlistId=playlist_id, videoId=video_id).execute(num_retries=3)
+        return [i["id"] for i in r.get("items", [])]
+
+    def remove_from_playlist(self, video_id: str, playlist_id: str):
+        for item in self.in_playlist(video_id, playlist_id):
+            self.svc.playlistItems().delete(id=item).execute(num_retries=3)
+
     def add_to_playlist(self, video_id: str, playlist_id: str):
+        if self.in_playlist(video_id, playlist_id):          # already there (a retry, or a repair run)
+            return
         self.svc.playlistItems().insert(part="snippet", body={"snippet": {
             "playlistId": playlist_id, "resourceId": {"kind": "youtube#video", "videoId": video_id}}}).execute(num_retries=3)
 

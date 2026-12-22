@@ -563,6 +563,7 @@ class Episode:
             qs = case.get("questions", [])
             for i, sc in enumerate(case.get("scenes", [])):
                 self._scene(sc, i)
+                self.scenes[-1]["patient"] = (case.get("patient_char") or {}).get("id")
                 for j, q in enumerate(qs):
                     if q.get("after_scene", 0) == i or (i == len(case["scenes"]) - 1 and q.get("after_scene", 0) > i):
                         self._question(q, k, j, case.get("class"), sc.get("set"))
@@ -803,10 +804,11 @@ class Episode:
                 bg, _ = sets.render(spec, self.hospital)
             else:
                 bg, _ = self._bg(sid, b.get("time", "day"), b.get("hour"), b.get("minute"))
-            nurse_id = next((c for c in (b.get("chars") or []) if c in self.chars and not c.startswith("dr_")), "marsha")
+            nurse_id = next((c for c in (b.get("chars") or []) if c in self.chars and not c.startswith(("dr_", "patient"))), "marsha")
             if ln["moment"] in clinical.BOARDS:
                 nurse_id = "marsha"
             opts["seed"] = int(b.get("start", 0) * 10)          # the same patient through the whole case
+            opts["patient"] = self.chars.get(b.get("patient"), {}).get("spec")     # the case's own patient, never a stranger
             opts["said"] = ln["text"]
             f = clinical.compose(ln["moment"], lt, opts, bg, self.chars.get(nurse_id, self.chars.get("marsha"))["spec"])
         elif ln["moment"].startswith("pic:"):
