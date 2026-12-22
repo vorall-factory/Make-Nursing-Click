@@ -85,4 +85,21 @@ for seed in range(int(os.environ.get("FUZZ", 120))):
 print(f"[fuzz] {clean} good lessons, {sum(stopped.values())} clean stops {dict(stopped)}")
 for k, n in broken.most_common():
     print(f"[fuzz] CRASH x{n} (seed {detail[k]}): {k}")
+
+# every layout Gemini has really sent for a case (Dec 22, 2026: a whole run was lost to these)
+_pat = {"id": "patient1", "name": "Mrs. Clara Higgins"}
+_plan = {"set": "patient_room", "steps": [{"clock": "07:10"}, {"clock": "21:30"}], "patient_char": _pat}
+_said = lambda k: [{"who": "narrator", k: "The doors slide open and the morning begins."}, {"who": "patient1", k: "My chest feels very heavy."}]
+for _k in lesson.SPOKEN:
+    for _shape in ([_said(_k), _said(_k)], _said(_k), [{"set": "patient_room", "clock": "09:00", "lines": _said(_k)}]):
+        _c = lesson._clean_case({"scenes": _shape, "questions": []}, dict(_plan), _pat)
+        assert _c["scenes"] and [l["who"] for l in _c["scenes"][0]["lines"]] == ["narrator", "patient1"], (_k, _shape)
+assert [s["clock"] for s in lesson._clean_case({"scenes": [_said("line")] * 2}, dict(_plan), _pat)["scenes"]] == ["07:10", "21:30"]
+_c = lesson._clean_case({"scenes": [[{"who": "tasha", "what": "Tasha walks up with a stack of new charts."},
+                                     {"who": "narrator", "text": "Look here.", "moment": {"type": "custom", "picture": "A clean blue chart"}}]]}, dict(_plan), _pat)
+assert _c["scenes"][0]["lines"][0]["who"] == "narrator", "a stage direction must never be spoken by the character"
+assert _c["scenes"][0]["lines"][1]["picture"] == "A clean blue chart"
+import inspect  # noqa: E402
+assert "{LINE_SHAPE}" in inspect.getsource(lesson.write_case) and '"lines": [' in inspect.getsource(lesson.write_case), "the writer must be told the layout"
+print("[fuzz] every known layout is read")
 sys.exit(1 if broken else 0)

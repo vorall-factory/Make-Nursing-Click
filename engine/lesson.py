@@ -497,7 +497,12 @@ BEFORE each question there is NO classroom intro. Instead (owner rule):
 Question shape: {{"after_scene": 0, "reflect": ["..."], "lead_in": "...", "type": "single|sata", "stem": "You are the nurse... (one or two sentences)",
   "options": ["four options, no letters"], "answer": [index numbers of the correct options, 0-3],
   "rationale": "2-3 plain sentences: why the answer is right, why the most tempting wrong option is wrong, how exams ask it"}}
-Return JSON: {{"scenes": [...], "questions": [...]}}"""
+Scene shape: {{"set": "{case['set']}" (or another set id of the plan when the story moves), "clock": "HH:MM",
+  "card": "short on-screen card like 'ROOM 512 - 7:40 AM' or 'LATER THAT NIGHT'", "characters": ["ids on screen, max 3"],
+  "lines": [the lines of this scene, in order]}}
+{LINE_SHAPE}
+Use exactly these key names. What someone says goes in "text" and is really said out loud by "who"; what happens is told by the narrator.
+Return JSON: {{"scenes": [2-4 scene objects], "questions": [...]}}"""
     out = _ask(prompt, model, 0.85, "scenes")
     written = _clean_case(out, dict(case, nurse=case.get("nurse")), pat)
     if not written["scenes"]:                     # says what came back, so a new answer shape is easy to fix
@@ -525,13 +530,36 @@ def _speaker(raw, ids: set) -> str:
 _GUESTS: list[dict] = []          # the case's patient, so a line written as "Mrs. Alvarez" finds patient1
 
 
+# the names Gemini has used for a line's words: said out loud, or a stage direction (the narrator tells it)
+SPOKEN = ("text", "line", "dialogue", "says", "said", "speech", "quote", "words")
+TOLD = ("what", "action", "narration", "what_happens")
+
+
+def _as_scenes(raw, case: dict) -> list:
+    """The scenes in one layout: [{scene}, ...], [[line, ...], ...] (scenes without a frame) or [line, line, ...]."""
+    items = _list(raw)
+    steps = [s for s in _list(case.get("steps")) if isinstance(s, dict)]
+    is_line = lambda x: isinstance(x, dict) and not isinstance(x.get("lines") or x.get("dialogue"), list) and any(k in x for k in ("who", "speaker"))
+    if items and all(is_line(x) for x in items):
+        items = [items]
+    out, last = [], "10:00"
+    for i, sc in enumerate(items):
+        if isinstance(sc, list):
+            last = _str(steps[i].get("clock"), last) if i < len(steps) else last
+            sc = {"lines": sc, "clock": last}
+        if isinstance(sc, dict):
+            out.append(sc)
+    return out
+
+
 def _clean_line(ln: dict, ids: set) -> dict | None:
     if not isinstance(ln, dict):
         return None
-    if not isinstance(ln.get("text") or ln.get("line") or ln.get("dialogue"), str):      # nothing a voice can read
+    said = next((ln[k] for k in SPOKEN if isinstance(ln.get(k), str) and ln[k].strip()), None)
+    told = next((ln[k] for k in TOLD if isinstance(ln.get(k), str) and len(ln[k].split()) > 3), None)
+    if not said and not told:                                  # nothing a voice can read
         return None
-    ln = dict(ln, text=ln.get("text") or ln.get("line") or ln.get("dialogue") or "",
-              who=ln.get("who") or ln.get("speaker") or ln.get("character") or "")
+    ln = dict(ln, text=said or told, who=(ln.get("who") or ln.get("speaker") or ln.get("character") or "") if said else NARRATOR)
     if not str(ln["text"]).strip():
         return None
     who = _speaker(ln["who"], ids)
@@ -546,7 +574,11 @@ def _clean_line(ln: dict, ids: set) -> dict | None:
     out = {"who": who, "text": re.sub(r"\s+", " ", str(ln["text"])).strip(),
            "expr": _one(ln.get("expr"), puppet.EXPRS, "neutral"),
            "pose": _one(ln.get("pose"), puppet.POSES, "stand"), "style": "say"}
-    m = str(ln.get("moment") or "").strip()
+    m = ln.get("moment")
+    if isinstance(m, dict):                           # {"type": "library", "name": ...} or {"type": "custom", "picture": ...}
+        ln["picture"] = ln.get("picture") or m.get("picture") or m.get("description") or ""
+        m = m.get("name") or m.get("id") or m.get("type")
+    m = str(m or "").strip()
     if m in moments.NAMES:
         out["moment"] = m
     elif m == "custom" and str(ln.get("picture", "")).strip():
@@ -582,9 +614,7 @@ def _clean_case(out: dict, case: dict, patient: dict | None = None) -> dict:
     ids = {c["id"] for c in CAST} | ({patient["id"]} if patient else set())
     set_ids = {s["id"] for s in _all_sets()}
     scenes = []
-    for sc in _list(out.get("scenes")):
-        if not isinstance(sc, dict):
-            continue
+    for sc in _as_scenes(out.get("scenes"), case):
         lines = [x for x in (_clean_line(l, ids) for l in _list(sc.get("lines") or sc.get("dialogue"))) if x]
         if not lines:
             continue
