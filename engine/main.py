@@ -133,7 +133,11 @@ def check_logins() -> int:
         key = os.environ.get(name, "").strip()
         print(f"[check] {name}: {'present, length ' + str(len(key)) if key else ('MISSING' if name == gemini.KEY_SECRETS[0] else 'not set (optional backup)')}")
     print(f"[check] Gemini keys in use: {len(gemini.keys())} of 3")
-    return 0 if ok and os.environ.get(gemini.KEY_SECRETS[0], "").strip() else 1
+    tested = gemini.test_keys()
+    for name, result in tested:
+        print(f"[check] {name}: {result}")
+    keys_ok = bool(tested) and all(r.startswith("works") for _, r in tested)
+    return 0 if ok and keys_ok else 1
 
 
 def prepare_pictures(script: dict, bible: dict, model: str) -> None:

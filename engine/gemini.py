@@ -81,6 +81,23 @@ def _try(model: str, key: str, prompt: str, temperature: float) -> tuple[dict | 
     return None, reason
 
 
+def test_keys() -> list[tuple[str, str]]:
+    """Login check: one tiny request per key that is set -> [(secret name, "works" or the reason)]."""
+    out = []
+    for name in KEY_SECRETS:
+        key = os.environ.get(name, "").strip()
+        if not key:
+            continue
+        for m in MODELS[:2]:
+            answer, reason = _try(m, key, 'Return JSON: {"ok": true}', 0.0)
+            if answer is not None:
+                out.append((name, f"works ({m})"))
+                break
+        else:
+            out.append((name, "FAILED: " + _hide(reason, [key])))
+    return out
+
+
 def _hide(text: str, all_keys: list[str]) -> str:
     for k in all_keys:
         text = text.replace(k, "***")

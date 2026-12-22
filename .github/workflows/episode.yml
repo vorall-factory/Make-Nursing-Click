@@ -23,8 +23,8 @@ on:
         type: boolean
         default: false
 
-concurrency:
-  group: episode
+concurrency:                # a login check never waits behind a lesson that is rendering
+  group: episode-${{ inputs.mode == 'check' && 'check' || 'run' }}
   cancel-in-progress: false
 
 jobs:
