@@ -32,7 +32,7 @@ SR = voices.SR
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONTS = os.path.join(ROOT, "assets", "fonts")
 CHAR_H = 700
-BRAND_DEEP, BRAND_TEAL, BRAND_MINT, BRAND_CORAL = (11, 60, 73), (20, 163, 163), (127, 224, 201), (255, 107, 91)
+BRAND_DEEP, BRAND_MINT, BRAND_CORAL = (11, 60, 73), (127, 224, 201), (255, 107, 91)
 GAP, NGAP = 0.28, 0.4
 YOUR_CALL = 4.0                     # seconds the viewer gets to make the call in a case
 
@@ -142,29 +142,6 @@ def bubble(text: str, shown: int, style: str, name: str, color: str, tail_dx: in
     return arr[::-1].copy(), (tip[0], img.height - tip[1])
 
 
-@lru_cache(maxsize=128)
-def narrator_box(text: str, shown: int):
-    f = font("Inter-Bold.otf", 36)
-    d0 = ImageDraw.Draw(Image.new("RGB", (4, 4)))
-    lines = wrap(text, f, 1300, d0)
-    lh = 46
-    bw = int(max(d0.textlength(l, font=f) for l in lines)) + 70
-    bh = len(lines) * lh + 44
-    img = Image.new("RGBA", (bw + 16, bh + 16), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rectangle((12, 12, bw + 12, bh + 12), fill=(0, 0, 0, 110))
-    d.rectangle((0, 0, bw, bh), fill=(255, 214, 77, 250), outline=(20, 20, 24, 255), width=5)
-    k = 0
-    for i, l in enumerate(lines):
-        x = 35
-        for w in l.split():
-            if k < shown:
-                d.text((x, 20 + i * lh), w, font=f, fill=(25, 22, 18, 255))
-            x += d.textlength(w + " ", font=f)
-            k += 1
-    return np.asarray(img)
-
-
 @lru_cache(maxsize=64)
 def big_card(text: str, sub: str = "", color: str = "#14A3A3", size: int = 120):
     f = font("Inter-ExtraBold.otf", int(size * 0.8))
@@ -202,7 +179,7 @@ def lower_third(title: str, sub: str):
 
 
 @lru_cache(maxsize=4)
-def show_bug(ep_n: int):
+def show_bug():
     f = font("Inter-ExtraBold.otf", 26)
     img = Image.new("RGBA", (520, 60), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -247,15 +224,6 @@ def halo(img: np.ndarray, color: str) -> np.ndarray:
         out[..., 3] = glow
         _HALO[key] = (img, out)              # keep img alive so its id stays unique
     return _HALO[key][1]
-
-
-@lru_cache(maxsize=32)
-def floor_glow(color: str):
-    g = np.zeros((120, 380, 4), np.uint8)
-    cv2.ellipse(g, (190, 60), (170, 42), 0, 0, 360, hexrgb(color) + (235,), -1, cv2.LINE_AA)
-    cv2.ellipse(g, (190, 60), (170, 42), 0, 0, 360, (255, 255, 255, 255), 4, cv2.LINE_AA)
-    g = cv2.GaussianBlur(g, (0, 0), 5)
-    return g
 
 
 def vignette_dim(frame, amount):
@@ -441,7 +409,7 @@ class Episode:
     def _close(self, b):
         b["end"] = self.t
 
-    def build(self, prev_set: str | None = None, prev_chars: list | None = None):
+    def build(self):
         """Make Nursing Click timeline: bumper -> Marsha's intro -> for each case: case card, scenes, how it's
         tested, exam questions (countdown + answer + why) -> Marsha's 'think like a nurse' recap -> end card."""
         s = self.s
@@ -668,7 +636,7 @@ class Episode:
         M = np.float32([[z, 0, cx - cx * z], [0, z, cy - cy * z]])
         f = cv2.warpAffine(f, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         if b["kind"] == "scene":
-            paste(f, show_bug(self.s["n"]), 30, 26)
+            paste(f, show_bug(), 30, 26)
         return f
 
     def _quiz_frame(self, t: float, b: dict, ln: dict | None) -> np.ndarray:
@@ -773,7 +741,7 @@ class Episode:
             M = np.float32([[1, 0, 0], [0, 1, 0]])
         # overlays
         if kind == "scene":
-            paste(f, show_bug(self.s["n"]), 30, 26)
+            paste(f, show_bug(), 30, 26)
             if lt < 3.2:
                 hh = b.get("hour", 10)
                 clock_txt = f"{(hh % 12) or 12}:{b.get('minute', 0):02d} {'AM' if hh < 12 else 'PM'} · "

@@ -139,7 +139,7 @@ def class_playlists(yt, state: dict, classes: list[str]) -> list[str]:
         if c not in lesson.CLASSES:
             continue
         if c not in ids:
-            name, topics = lesson.CLASSES[c]
+            name = lesson.CLASSES[c][0]
             ids[c] = yt.ensure_playlist(f"{name} | {SHOW}",
                                         f"{name} made simple: hospital cases, think-like-a-nurse tips and NCLEX-style "
                                         f"questions. {AI_NOTE} {NCLEX_NOTE}")

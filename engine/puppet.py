@@ -2,9 +2,8 @@
 
 A character is a small dict ("spec") that the story engine can invent on its own:
 
-    {"name": "Marie", "build": "curvy", "skin": "#7a4a2e", "hair": "braids", "hair_color": "#1c120f",
-     "outfit": "scrubs", "top": "#1f2b4d", "bottom": "#1f2b4d", "shoes": "#2d3b5c",
-     "lips": "#7d2f38", "extras": ["steth", "badge", "hoops"]}
+    {"name": "Nurse Marsha", "build": "curvy", "skin": "#6b4128", "hair": "bald", "outfit": "scrubs",
+     "top": "#5b8fd6", "bottom": "#5b8fd6", "shoes": "#f3f4f6", "extras": ["scrub_cap", "vest", "steth"]}
 
 render(spec, pose, expr, mouth, blink, look, height) -> (RGBA numpy array, anchors)
   pose:  stand, hip, crossed, point, shrug, phone, hands_up, wave, clipboard, pockets
@@ -25,10 +24,6 @@ import numpy as np
 
 POSES = ["stand", "hip", "crossed", "point", "shrug", "phone", "hands_up", "wave", "clipboard", "pockets"]
 EXPRS = ["neutral", "happy", "angry", "sad", "shocked", "smug", "flirty", "worried", "crying", "laugh"]
-BUILDS = ["curvy", "slim", "male", "male_big"]
-HAIRS = ["braids", "long", "bun", "afro", "ponytail", "curly", "fade", "waves", "buzz", "bald", "bob", "locs"]
-OUTFITS = ["scrubs", "coat", "casual", "dress", "suit", "date_dress", "hoodie", "gown"]
-EXTRAS = ["steth", "badge", "hoops", "studs", "glasses", "beard", "goatee", "necklace", "watch"]
 
 UW, UH = 900, 1120            # unit canvas: x -450..450, y -90..1030 (feet at y=1000)
 OX, OY = 450, 90
@@ -148,7 +143,7 @@ def torso_pts(b):
     return right + left
 
 
-def legs(ctx, b, col, line=INK, skirt=False):
+def legs(ctx, b, col, line=INK):
     top = b["hem"] - 30
     for s in (-1, 1):
         pts = [(s * 4, top), (s * b["hip"], top), (s * (b["hip"] - 6), top + 60), (s * (b["thigh"] + 40), 680),
@@ -717,7 +712,6 @@ def vest(ctx, spec, b):
     paint(ctx, sh(c, 1.15), INK, 3)
 
 
-
 def embroidery(ctx, spec):
     """Embroidered name on the vest's chest (screen-right panel), beside the zip."""
     name = spec.get("embroidery")
@@ -860,13 +854,6 @@ def render(spec: dict, pose="stand", expr="neutral", mouth=0, blink=False, look=
         feet = (img.shape[1] - feet[0], feet[1])
         mouth_xy = (img.shape[1] - mouth_xy[0], mouth_xy[1])
     return img, {"feet": feet, "mouth": mouth_xy, "top": (OX * s, (OY - 20) * s)}
-
-
-MARIE = {
-    "name": "Marie Pierre", "build": "curvy", "skin": "#7a4a2e", "hair": "braids", "hair_color": "#1c120f",
-    "outfit": "scrubs", "top": "#1f2b4d", "bottom": "#1f2b4d", "shoes": "#2d3b5c", "lips": "#7d2f38",
-    "extras": ["steth", "badge", "hoops"],
-}
 
 
 # The face of Make Nursing Click (drawn from the owner's reference photo): ceil-blue scrubs and scrub cap, long-sleeve

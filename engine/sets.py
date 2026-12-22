@@ -5,7 +5,7 @@
      "window": "city", "sign": "4 WEST", "back": ["double_doors", "clock", "board"],
      "left": ["patient_doors"], "right": ["curtain"], "front": "station_counter"}
 
-kind:   hospital | room | street | haiti_street | beach | car | park
+kind:   hospital | room | street | beach | car | park
 floor:  tile | wood | carpet | concrete | marble
 time:   day | night | evening
 light:  fluorescent | warm | dim | neon | sunset | candle
@@ -496,7 +496,7 @@ def exterior(ctx, spec, rnd, hospital_name):
         return
     ground = 760
     sky(ctx, time, ground)
-    if kind in ("street", "haiti_street", "park"):
+    if kind in ("street", "park"):
         if kind == "park":
             for i in range(8):
                 ellipse(ctx, i * 260 + 60, ground - 120, 160, 140); paint(ctx, hx("#3f8f55" if time == "day" else "#1d3b2a"), INK, 3)
@@ -505,12 +505,12 @@ def exterior(ctx, spec, rnd, hospital_name):
             ctx.rectangle(1300, ground + 20, 300, 20); paint(ctx, hx("#8a5a36"), INK, 3)
             ctx.rectangle(1300, ground - 30, 300, 14); paint(ctx, hx("#8a5a36"), INK, 3)
         else:
-            cols = ["#e8743b", "#3fa7c2", "#f2c94c", "#e05a8a", "#6fbf73", "#9b6bd3"] if kind == "haiti_street" else ["#9aa7b4", "#b5835a", "#7d8aa6", "#c9b38f", "#8c9ca8"]
+            cols = ["#9aa7b4", "#b5835a", "#7d8aa6", "#c9b38f", "#8c9ca8"]
             x = -40
             while x < W:
                 w = rnd.randint(220, 340)
-                h = rnd.randint(260, 420) if kind == "haiti_street" else rnd.randint(380, 640)
-                building(ctx, x, w, h, ground, rnd.choice(cols), time, rnd, gingerbread=(kind == "haiti_street"))
+                h = rnd.randint(380, 640)
+                building(ctx, x, w, h, ground, rnd.choice(cols), time, rnd, gingerbread=False)
                 x += w + rnd.randint(0, 20)
             ctx.rectangle(0, ground, W, 60); paint(ctx, hx("#bdb8ae"), INK, 2)
             ctx.rectangle(0, ground + 60, W, H); paint(ctx, hx("#4a4d52" if kind == "street" else "#b39b74"))
@@ -548,7 +548,7 @@ def _lighting(ctx, spec):
             "sunset": (1, 0.5, 0.2, 0.14), "candle": (1, 0.6, 0.2, 0.18)}.get(light)
     if tint:
         ctx.rectangle(0, 0, W, H); ctx.set_source_rgba(*tint); ctx.fill()
-    if time == "night" and spec.get("kind") not in ("street", "haiti_street", "beach", "park", "car"):
+    if time == "night" and spec.get("kind") not in ("street", "beach", "park", "car"):
         ctx.rectangle(0, 0, W, H); ctx.set_source_rgba(0.05, 0.06, 0.15, 0.12); ctx.fill()
     g = cairo.RadialGradient(W / 2, 560, 300, W / 2, 560, 1300)
     g.add_color_stop_rgba(0, 0, 0, 0, 0)
@@ -561,7 +561,7 @@ def _draw(spec, hospital_name):
     ctx = cairo.Context(surf)
     rnd = random.Random(spec.get("id", "set"))
     kind = spec.get("kind", "room")
-    if kind in ("street", "haiti_street", "beach", "park"):
+    if kind in ("street", "beach", "park"):
         exterior(ctx, spec, rnd, hospital_name)
     elif kind == "car":
         car_interior(ctx, spec, rnd)
@@ -587,7 +587,7 @@ def _draw(spec, hospital_name):
 def _draw_front(spec):
     """Foreground layer (drawn over the characters), RGBA, or None."""
     name = spec.get("front", "none")
-    if name in (None, "none") or spec.get("kind") in ("street", "haiti_street", "beach", "park", "car"):
+    if name in (None, "none") or spec.get("kind") in ("street", "beach", "park", "car"):
         return None
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     ctx = cairo.Context(surf)
@@ -610,6 +610,3 @@ def render(spec: dict, hospital_name: str = "") -> tuple[np.ndarray, np.ndarray 
     return _cached(json.dumps(spec, sort_keys=True), hospital_name)
 
 
-def floor_y(spec: dict) -> int:
-    """Where characters' feet go."""
-    return {"car": 1180, "beach": 1010}.get(spec.get("kind"), 1030)

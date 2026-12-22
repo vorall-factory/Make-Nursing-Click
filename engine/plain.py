@@ -142,8 +142,3 @@ def simplify(items: list[dict], ask, model: str, channel: str = "", text_key: st
     return report
 
 
-def simplify_text(text: str, ask, model: str, channel: str = "", label: str = "text") -> str:
-    """Same check for one block of text (a description, a comment reply). Returns the easier text or the original."""
-    box = [{"text": text}]
-    simplify(box, ask, model, channel, text_key="text", caption_key=None, label=label)
-    return box[0]["text"]

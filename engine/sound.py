@@ -10,7 +10,6 @@ import numpy as np
 from scipy.signal import butter, lfilter
 
 SR = 24000
-AMBIENCES = ["hospital", "office", "apartment", "restaurant", "bar", "street", "beach", "park", "car", "haiti", "quiet"]
 
 
 def _rng(seed):
@@ -130,11 +129,11 @@ def ambience(kind: str, dur: float, seed: int = 0) -> np.ndarray:
             t = rng.uniform(6, 14)
             while t < dur:
                 place(out, sfx("car_horn") * 0.25, t); t += rng.uniform(20, 40)
-    elif kind in ("beach", "haiti"):
+    elif kind == "beach":
         w = noise(dur, seed + 4)
         waves = _bp(w, 150, 2500) * (0.5 + 0.5 * np.sin(2 * np.pi * np.arange(n) / SR / 6.5)) ** 2
-        out += (waves * (0.06 if kind == "beach" else 0.03)).astype(np.float32)
-        out += birds(dur, seed) * (0.4 if kind == "haiti" else 0.15)
+        out += (waves * 0.06).astype(np.float32)
+        out += birds(dur, seed) * 0.15
     elif kind == "park":
         out += (_bp(noise(dur, seed + 5), 300, 2000) * 0.01).astype(np.float32)
         out += birds(dur, seed)
