@@ -661,9 +661,19 @@ CLINICAL = {
     "evidence":        ("the evidence pyramid", r"evidence|research|randomized|systematic review|\bpico\b|study\b", ""),
     "vaccine":         ("an intramuscular vaccine in the deltoid", r"vaccin|immuniz|flu shot|deltoid|\bim\b injection", ""),
 }
-DRAW = {name: globals()["_m_" + name] for name in CLINICAL}
+CLINICAL.update({
+    "isolation":       ("an isolation sign at the patient's door: airborne, droplet, contact or protective",
+                        r"airborne|droplet|isolation|negative pressure|\bn95\b|tuberculosis|\btb\b|measles|varicella|chickenpox|pertussis|influenza|meningitis|mrsa|vre|neutropenic|protective precautions", "door"),
+    "pressure_injury": ("pressure injury stages 1-4 on the skin layers", r"pressure (injury|ulcer|sore)|bed ?sore|stage (1|2|3|4|one|two|three|four|i{1,3}|iv)\b|non-?blanchable|unstageable|deep tissue", ""),
+    "turning":         ("turning and repositioning every 2 hours, heels off the bed", r"turn(ing|ed)? (her|him|the resident|the patient)|reposition|every 2 hours|q2h|offload|heels", ""),
+    "braden":          ("the Braden scale score", r"braden", ""),
+    "cdiff":           ("C. diff contact precautions: soap and water, gown and gloves, bleach wipes", r"c\.? ?diff|clostridi|spores|soap and water", ""),
+    "fall_found":      ("a resident found sitting on the floor beside the bed", r"on the floor|found (her|him) (down|on)|fell|fall(en)?\b|slipped", "gasp"),
+    "walker":          ("an older adult walking with a walker, nurse beside them", r"walker|ambulat|gait belt|steady (her|him)|walking (her|him)", "footsteps"),
+})
+DRAW = {name: globals().get("_m_" + name, _m_handwashing) for name in CLINICAL}
 # patients drawn with a patient skin tone (not the nurse's)
-PATIENT_SKIN = set(CLINICAL) - {"handwashing", "ppe", "sbar", "assignment_board", "evidence", "pain_scale", "lab_results",
+PATIENT_SKIN = set(CLINICAL) - {"braden", "cdiff", "handwashing", "ppe", "sbar", "assignment_board", "evidence", "pain_scale", "lab_results",
                                 "iv_pump", "fetal_monitor", "triage", "home_visit", "therapeutic_talk"}
 
 
@@ -716,7 +726,15 @@ SCENES = {
     "home_visit":      ("community_clinic", "stand", "clipboard", "home", "Home safety scan"),
     "sbar":            ("nurses_station", "none", "phone", "sbar", "SBAR: situation, background, assessment, recommendation"),
     "vaccine":         ("community_clinic", "stand", "stand", "vaccine", "IM injection · deltoid"),
+    "pressure_injury": ("nursing_home_room", "bed", "clipboard", "stages", "Pressure injury: check heels, sacrum, hips"),
+    "turning":         ("nursing_home_room", "bed", "point", "turn", "Turn every 2 hours · float the heels"),
+    "braden":          ("nursing_home_room", "bed", "clipboard", "braden", "Braden scale: 18 or less = at risk"),
+    "cdiff":           ("nursing_home_hall", "none", "stand", "cdiff", "C. diff: soap and water, not alcohol gel"),
+    "fall_found":      ("nursing_home_room", "floor", "stand", "fallsteps", "Found on the floor: stay, call, assess first"),
+    "walker":          ("nursing_home_hall", "walker", "stand", None, "Walker and gait belt · nurse on the weak side"),
 }
+SCENES["isolation"] = ("hallway", "none", "stand", "iso", "Isolation: the sign tells you the PPE")
+ELDER_SETS = {"nursing_home_room", "nursing_home_hall", "rehab_room"}
 BOARDS = {"pain_scale", "lab_results", "fetal_monitor", "assignment_board", "evidence"}   # full-screen charts + Marsha
 
 
@@ -748,13 +766,18 @@ def _to_rgba(surf, w, h):
     return _np.concatenate([_np.clip(rgb, 0, 255).astype(_np.uint8), a[..., 3:4]], axis=2)
 
 
-def patient_spec(seed: int, child: bool = False) -> dict:
+def patient_spec(seed: int, child: bool = False, elder: bool = False) -> dict:
+    """A fictional patient in a hospital gown and non-skid socks; older adults get gray or white hair, often glasses."""
     r = _random.Random(seed)
     male = r.random() < 0.5
+    hair = r.choice(["fade", "buzz", "waves", "curly"] if male else ["bun", "curly", "afro", "long", "ponytail", "bob"])
+    if elder:
+        hair = r.choice(["buzz", "waves", "bald"] if male else ["bun", "curly", "bob"])
     return {"name": "Patient", "build": "slim" if child else ("male" if male else r.choice(["curvy", "slim"])),
-            "skin": r.choice(PATIENT_SKINS), "hair": r.choice(["fade", "buzz", "waves", "curly"] if male else ["bun", "curly", "afro", "long", "ponytail", "bob"]),
-            "hair_color": r.choice(["#1d120c", "#3b2416", "#6b4a2b", "#8a8a8a", "#2a1a12"]), "outfit": "gown",
-            "top": r.choice(GOWN), "bottom": r.choice(["#7d93a8", "#8a9a8c", "#9087a6", "#6f8597"]), "shoes": "#f2d35a", "shoe_kind": "socks", "extras": []}
+            "skin": r.choice(PATIENT_SKINS), "hair": hair,
+            "hair_color": r.choice(["#d9d9d9", "#bfbfbf", "#efefef", "#a6a6a6"]) if elder else r.choice(["#1d120c", "#3b2416", "#6b4a2b", "#2a1a12"]),
+            "outfit": "gown", "top": r.choice(GOWN), "bottom": r.choice(["#7d93a8", "#8a9a8c", "#9087a6", "#6f8597"]),
+            "shoes": "#f2d35a", "shoe_kind": "socks", "extras": ["glasses"] if elder and r.random() < 0.6 else []}
 
 
 # ------------------------------------------------------------------ the bed, seen from its foot (owner rule: no impossible pose)
@@ -1090,6 +1113,65 @@ def _closeup(kind, t, text, r=250):
             ctx.arc(c - 160, y + 32, 30, 0, 6.3); paint(ctx, CORAL if on else hx("#c9d6da"))
             _text(ctx, k, c - 160, y + 48, 36, hx("#ffffff"))
             _text(ctx, lab, c - 115, y + 44, 31, DEEP if on else hx("#6b7f86"), center=False)
+    elif kind == "iso":                                 # the right sign for the type of precaution the line names
+        low = text.lower()
+        if re.search(r"airborne|tuberculosis|\btb\b|measles|varicella|chickenpox|negative pressure|n95|disseminated", low):
+            title, col, items = "AIRBORNE", "#2b6cb0", ("N95 respirator", "Negative pressure", "Door closed", "Patient masks out")
+        elif re.search(r"droplet|influenza|flu\b|pertussis|meningitis|mumps|rubella|covid", low):
+            title, col, items = "DROPLET", "#27ae60", ("Surgical mask", "Private room", "Within 3-6 feet", "Patient masks out")
+        elif re.search(r"neutropenic|protective|low white|wbc|chemo|transplant", low):
+            title, col, items = "PROTECTIVE", "#7d5ba6", ("Positive pressure", "No fresh flowers", "Mask if sick", "Hand hygiene")
+        else:
+            title, col, items = "CONTACT", "#e67e22", ("Gown + gloves", "Own equipment", "C. diff: soap+water", "MRSA, VRE, scabies")
+        ctx.rectangle(c - 210, c - 205, 420, 410); paint(ctx, hx("#ffffff"), hx(col), 8)
+        ctx.rectangle(c - 210, c - 205, 420, 80); paint(ctx, hx(col))
+        _text(ctx, title, c, c - 150, 44, hx("#ffffff"))
+        for i, lab in enumerate(items):
+            y = c - 80 + i * 68
+            ctx.arc(c - 165, y, 16, 0, 6.3); paint(ctx, hx(col))
+            _text(ctx, lab, c - 135, y + 11, 28, INK, center=False)
+    elif kind == "stages":                              # textbook skin-layer diagram, the stage named in the line lit up
+        st = _num(text, r"stage\s*(1|2|3|4|one|two|three|four)", "2")
+        st = {"one": "1", "two": "2", "three": "3", "four": "4"}.get(st, st)
+        for i in range(4):
+            x0 = c - 220 + i * 112
+            on = str(i + 1) == st
+            for j, (col, hh) in enumerate((("#e8b99a", 40), ("#f2d6a8", 50), ("#e0c08f", 40), ("#c97b6b", 40))):   # epidermis, dermis, fat, muscle
+                ctx.rectangle(x0, c - 90 + sum(h for _, h in (("", 40), ("", 50), ("", 40), ("", 40))[:j]), 100, hh); paint(ctx, hx(col, 1.0 if on else 0.45))
+            depth = [14, 50, 120, 170][i]
+            smooth(ctx, [(x0 + 20, c - 90), (x0 + 30, c - 90 + depth), (x0 + 70, c - 90 + depth), (x0 + 80, c - 90)], t=0.6)
+            paint(ctx, hx("#b4535a", 0.85 if on else 0.35) if i else hx("#e2735f", 0.7 if on else 0.3))
+            ctx.rectangle(x0, c - 90, 100, 170); stroke(ctx, TEAL if on else hx("#9aa8ae"), 5 if on else 2)
+            _text(ctx, f"Stage {i + 1}", x0 + 50, c + 120, 24, DEEP if on else hx("#7d8b91"))
+        _text(ctx, ["red, doesn't fade", "open, shallow", "into the fat", "muscle or bone"][int(st) - 1], c, c - 130, 30, DEEP)
+    elif kind == "turn":
+        _wall_clock(ctx, c, c - 30, 120, (int(t) % 12) or 2, 0, spin=0.0)
+        for k in range(3):
+            a0 = -1.2 + k * 2.1
+            ctx.new_path(); ctx.arc(c, c - 30, 160, a0, a0 + 1.2); stroke(ctx, CORAL, 10)
+        _text(ctx, "every 2 hours", c, c + 180, 38, DEEP)
+    elif kind == "braden":
+        score = _num(text, r"braden[^0-9]{0,20}(\d{1,2})", "14")
+        for i, lab in enumerate(("Sensory", "Moisture", "Activity", "Mobility", "Nutrition", "Friction")):
+            y = c - 160 + i * 50
+            ctx.rectangle(c - 170, y, 260, 40); paint(ctx, hx("#ffffff"), hx("#c9d6da"), 2)
+            _text(ctx, lab, c - 155, y + 29, 25, DEEP, center=False)
+        col = CORAL if int(score) <= 18 else hx("#27ae60")
+        ctx.arc(c + 160, c - 40, 62, 0, 6.3); paint(ctx, col)
+        _text(ctx, score, c + 160, c - 20, 56, hx("#ffffff"))
+        _text(ctx, "at risk" if int(score) <= 18 else "low risk", c + 160, c + 60, 28, col)
+    elif kind == "cdiff":
+        ctx.rectangle(c - 210, c - 200, 420, 400); paint(ctx, hx("#fff6d6"), hx("#e0a800"), 6)
+        _text(ctx, "CONTACT PLUS", c, c - 140, 44, hx("#8a5a00"))
+        for i, lab in enumerate(("Gown + gloves", "Soap + water", "Bleach wipes", "No alcohol gel")):
+            y = c - 80 + i * 68
+            ctx.arc(c - 160, y, 20, 0, 6.3); paint(ctx, CORAL if i == 3 else TEAL)
+            _text(ctx, lab, c - 125, y + 12, 34, INK, center=False)
+    elif kind == "fallsteps":
+        for i, lab in enumerate(("Stay with them", "Call for help", "Check injury, vitals", "Don't lift alone")):
+            y = c - 150 + i * 85
+            ctx.rectangle(c - 200, y, 400, 64); paint(ctx, hx("#ffffff"), CORAL if int(t / 1.2) % 4 == i else hx("#c9d6da"), 4)
+            _text(ctx, f"{i + 1}. {lab}", c, y + 44, 32, DEEP)
     ctx.restore()
     _ring(ctx, r)
     return _to_rgba(surf, s, s)
@@ -1116,7 +1198,7 @@ def compose(name: str, t: float, opts: dict, bg: _np.ndarray, nurse: dict) -> _n
     hand_pt = None
     if pmode == "bed":
         _alpha_paste(f, _bed_back(), 0, 0)
-        body, hip_y, hands = _patient_in_bed(patient_spec(seed), t, expr)
+        body, hip_y, hands = _patient_in_bed(patient_spec(seed, elder=opts.get("elder") or set_id in ELDER_SETS), t, expr)
         ox = BED_X - body.shape[1] // 2
         oy = BED_TOP + 70 - hip_y                          # hips on the mattress, back against the raised head
         _alpha_paste(f, body, ox, oy)
@@ -1126,8 +1208,30 @@ def compose(name: str, t: float, opts: dict, bg: _np.ndarray, nurse: dict) -> _n
         hand_pt = (ox + hands[0][0], oy + hands[0][1])
         target = hand_pt if name in ("glucose_check", "pulse_ox", "iv_push", "iv_pump", "bp_cuff") else (BED_X, oy + int(body.shape[0] * 0.32))
         nx = 470
+    elif pmode == "floor":                               # resident sitting on the floor beside the bed, legs toward us
+        _alpha_paste(f, _bed_back(), 0, 0)
+        _alpha_paste(f, _bed_front(), 0, 0)
+        body, hip_y, hands = _patient_in_bed(patient_spec(seed, elder=True), t, "worried", 980)
+        ox, oy = 700 - body.shape[1] // 2, 1075 - body.shape[0]
+        _alpha_paste(f, body, ox, oy)
+        target = (640, oy + int(body.shape[0] * 0.3))
+        nx = 1500
+    elif pmode == "walker":                              # older adult with a walker, nurse beside on the weak side
+        img, an = _puppet.render(patient_spec(seed, elder=True), "stand", expr, 0, (t % 4.3) < 0.14, 1.0, 780)
+        px = 760 + int(min(1.0, t / 6.0) * 120)
+        _alpha_paste(f, img, px - an["feet"][0], 1050 - an["feet"][1])
+        surf, ctx = _surface(W, H)                       # the walker frame in front of them
+        for sd in (-1, 1):
+            ctx.new_path(); ctx.move_to(px + sd * 150, 640); ctx.line_to(px + sd * 165, 1050); stroke(ctx, hx("#b8c0c8"), 12)
+            ctx.new_path(); ctx.move_to(px + sd * 150, 640); ctx.line_to(px + sd * 150, 1050); stroke(ctx, INK, 2)
+            ctx.arc(px + sd * 165, 1052, 16, 0, 6.3); paint(ctx, hx("#7d7d7d"), INK, 2)
+        ctx.new_path(); ctx.move_to(px - 150, 640); ctx.line_to(px + 150, 640); stroke(ctx, hx("#b8c0c8"), 12)
+        ctx.new_path(); ctx.move_to(px - 158, 820); ctx.line_to(px + 158, 820); stroke(ctx, hx("#b8c0c8"), 8)
+        _alpha_paste(f, _to_rgba(surf, W, H), 0, 0)
+        target = None
+        nx = px + 330
     elif pmode in ("stand", "child"):
-        img, an = _puppet.render(patient_spec(seed, pmode == "child"), "stand", expr, 0, (t % 4.3) < 0.14, 1.0,
+        img, an = _puppet.render(patient_spec(seed, pmode == "child", opts.get("elder") or set_id in ELDER_SETS), "stand", expr, 0, (t % 4.3) < 0.14, 1.0,
                                  560 if pmode == "child" else 800)
         px = 700
         _alpha_paste(f, img, px - an["feet"][0], 1050 - an["feet"][1])
@@ -1135,7 +1239,7 @@ def compose(name: str, t: float, opts: dict, bg: _np.ndarray, nurse: dict) -> _n
         nx = 1250
     else:
         target, nx = None, 960
-    flip = pmode in ("stand", "child")          # bed: nurse on the left facing right; standing patient: nurse on the right
+    flip = pmode in ("stand", "child", "floor", "walker")   # bed: nurse on the left facing right; otherwise on the right
     held = HELD.get(name)
     if held and pmode != "none":
         pose = "point"                           # owner rule SHOW IT: the nurse holds the device out toward the patient
@@ -1152,7 +1256,7 @@ def compose(name: str, t: float, opts: dict, bg: _np.ndarray, nurse: dict) -> _n
         _alpha_paste(f, item, nxo + hx_ - 80, nyo + hy_ - 80)
     if kind:
         cu = _closeup(kind, t, text)
-        cx, cy = {"bed": (1380, 40), "none": (1340, 90)}.get(pmode, (60, 60))
+        cx, cy = {"bed": (1380, 40), "none": (1340, 90), "floor": (60, 40)}.get(pmode, (60, 60))
         if target:
             surf, ctx = _surface(W, H)
             ctx.new_path(); ctx.move_to(cx + 250, cy + 250); ctx.line_to(*target); stroke(ctx, hx("#ffffff", 0.9), 6)

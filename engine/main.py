@@ -174,8 +174,9 @@ def run(args) -> int:
         write("bible.json", bible)
     else:                                        # code is the source of truth for the cast and sets
         fresh = lesson.new_bible(cfg["show"])
-        bible.update(characters=fresh["characters"], sets=fresh["sets"], narrator_voice=fresh["narrator_voice"],
-                     hospital=fresh["hospital"])
+        learned = [st for st in bible.get("sets", []) if st.get("learned") and st["id"] not in {x["id"] for x in fresh["sets"]}]
+        bible.update(characters=fresh["characters"], sets=fresh["sets"] + learned, narrator_voice=fresh["narrator_voice"],
+                     hospital=fresh["hospital"])        # code owns the cast and fixed sets; places the bot built are kept
 
     tz = ZoneInfo(cfg["schedule"]["timezone"])
     taken = {h["slot"] for h in state["history"] if h.get("slot")}
@@ -190,8 +191,9 @@ def run(args) -> int:
     script = None if args.rewrite else read(draft_name, None)
     if not isinstance(script, dict) or not script.get("cases"):
         done = [h.get("topic", "") for h in state["history"]][-200:]
-        script = lesson.write_lesson(n, cfg["schedule"].get("minutes", 17), model, done)
+        script = lesson.write_lesson(n, cfg["schedule"].get("minutes", 17), model, done, bible)
         write(draft_name, script)
+        write("bible.json", bible)
     else:
         print(f"[lesson] using the saved draft of lesson {n}: \"{script.get('title', '')}\"")
     script["n"] = n

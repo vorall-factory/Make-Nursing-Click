@@ -21,6 +21,7 @@ import json
 import random
 import re
 
+from . import sets as sets_mod
 from . import moments, puppet
 from .gemini import ask
 from .plain import RULE as PLAIN_RULE
@@ -31,7 +32,7 @@ MARSHA = "marsha"
 
 # The classes nursing students take - one YouTube playlist each. Seeds keep topics classic and exam-relevant.
 CLASSES = {
-    "fundamentals": ("Fundamentals of Nursing", ["infection control and hand hygiene", "vital signs", "fall prevention",
+    "fundamentals": ("Fundamentals of Nursing", ["skin integrity: pressure injury stages 1-4, Braden scale and turning every 2 hours", "C. diff: contact precautions, soap and water not alcohol gel", "isolation precautions: airborne vs droplet vs contact vs protective", "fall risk: a resident found on the floor, what to do first", "fall prevention in older adults", "restraint alternatives", "infection control and hand hygiene", "vital signs", "fall prevention",
                      "pressure injury prevention", "safe patient handling", "nursing process (ADPIE)", "documentation",
                      "isolation precautions", "pain assessment", "oxygen therapy basics", "patient rights and consent"]),
     "assessment": ("Health Assessment", ["lung sounds", "heart sounds", "neuro checks and level of consciousness",
@@ -39,10 +40,10 @@ CLASSES = {
                    "edema and circulation checks", "focused vs comprehensive assessment"]),
     "patho": ("Pathophysiology", ["heart failure", "diabetes type 1 vs type 2", "COPD vs asthma", "sepsis and shock",
               "stroke", "fluid and electrolyte imbalances", "acid-base balance", "kidney injury", "inflammation and healing"]),
-    "pharm": ("Pharmacology", ["insulin types and timing", "anticoagulants and bleeding precautions", "digoxin safety",
+    "pharm": ("Pharmacology", ["polypharmacy and the Beers criteria in older adults", "insulin types and timing", "anticoagulants and bleeding precautions", "digoxin safety",
               "opioids and respiratory depression", "antihypertensives", "diuretics and potassium", "antibiotics and allergies",
               "the rights of medication administration", "high-alert medications"]),
-    "medsurg": ("Medical-Surgical Nursing", ["ER triage: who gets seen first", "triage red flags at the front door",
+    "medsurg": ("Medical-Surgical Nursing", ["delirium vs dementia", "UTI that shows up as confusion in an older adult", "dysphagia and aspiration precautions", "ER triage: who gets seen first", "triage red flags at the front door",
                 "chest pain in the ER", "post-op care", "GI bleed", "diabetic emergencies",
                 "respiratory distress", "blood transfusion reactions", "DVT and PE", "post-op complications", "pneumonia"]),
     "maternal": ("Maternal-Newborn Nursing", ["fetal heart rate monitoring", "postpartum hemorrhage", "preeclampsia",
@@ -51,7 +52,7 @@ CLASSES = {
              "fever and febrile seizures", "pediatric medication safety", "respiratory infections in kids"]),
     "mental": ("Psychiatric / Mental Health Nursing", ["therapeutic communication", "suicide risk assessment and safety",
                "de-escalating agitation", "alcohol withdrawal", "depression care", "anxiety and panic", "psychosis"]),
-    "community": ("Community & Public Health Nursing", ["home health visit safety check", "home visit: spotting a declining patient",
+    "community": ("Community & Public Health Nursing", ["long-term care and nursing home nursing", "end-of-life comfort care and hospice", "home health visit safety check", "home visit: spotting a declining patient",
                   "vaccination", "disease outbreaks and contact tracing",
                   "health education", "home health safety", "screening programs", "social determinants of health"]),
     "ebp": ("Evidence-Based Practice / Nursing Research", ["levels of evidence", "reading a research article",
@@ -87,6 +88,21 @@ RULES = f"""SHOW RULES (owner rules, always follow):
   after a question is asked in a case, add ONE narrator line with "pause": true that hands the decision to the
   viewer ("Your call: what do you check first?") - the video pauses a few seconds before the coworker answers.
   Exam questions are written the same way: "You are the nurse caring for...".
+- OLDER ADULTS & LONG-TERM CARE (owner rule): include nursing home / rehab cases often (Willow Creek Care Center),
+  with residents who are older adults: skin integrity (pressure injury stages 1-4, Braden scale, turning every 2 hours,
+  heels off the bed, moisture), C. diff (contact precautions, soap and water - alcohol gel does not kill the spores),
+  falls, delirium vs dementia, a UTI that shows up as new confusion, dysphagia and aspiration, polypharmacy,
+  contractures, dehydration, end-of-life comfort care. Everything a nursing student meets in fundamentals,
+  med-surg and gerontology.
+- ISOLATION PRECAUTIONS (owner rule): cases where the nurse must pick the right precautions - airborne (TB, measles,
+  varicella: N95, negative-pressure room, door closed), droplet (flu, pertussis, meningitis: surgical mask, private
+  room), contact (MRSA, VRE, C. diff, scabies: gown and gloves, dedicated equipment), protective/neutropenic (low white
+  count: positive-pressure room, no fresh flowers). Say the type out loud so the screen shows the right sign.
+- CASE OPENINGS TELL A STORY (owner rule): open each case like a scene - who the nurse is, where, and what they see:
+  "Nurse Priya, the charge nurse at Willow Creek, walks into Mrs. Alvarez's room for her 2 PM rounds and notices a
+  red spot on her heel that doesn't fade when she presses it." Then the question.
+- NEW PLACES ARE ALLOWED: if a case truly needs a location the set list does not have (a dialysis unit, an OR
+  holding area, a school nurse office...), describe it in "new_set" and the bot builds it and keeps it for later.
 - VARY THE ANGLE from case to case: priority/first action, assessment before giving a med, a doctor's order to verify
   or question, recognizing a complication, delegation, patient teaching, reporting a change (SBAR), safety.
 - Exam questions are NCLEX-STYLE (written in your own words, never copied from any real test bank): "which action
@@ -134,6 +150,16 @@ FIXED_SETS = [
     {"id": "community_clinic", "name": "Community health clinic", "ambience": "office",
      "spec": {"kind": "room", "wall": "#e4eef4", "trim": "#8ba8bd", "floor": "tile", "light": "fluorescent",
               "window": "city", "back": ["chairs_row", "sign_board", "window", "plants"], "left": ["doors"], "right": [], "front": "desk_front"}},
+    {"id": "nursing_home_room", "name": "Willow Creek Care Center - resident room (long-term care)", "ambience": "hospital",
+     "spec": {"kind": "hospital", "wall": "#efe6d6", "trim": "#b39f7e", "floor": "wood", "light": "warm", "window": "trees",
+              "back": ["bed", "family_photos", "window", "painting"], "left": ["curtain"], "right": ["art"], "front": "none"}},
+    {"id": "nursing_home_hall", "name": "Willow Creek Care Center - hallway and day room", "ambience": "hospital",
+     "spec": {"kind": "hospital", "wall": "#ece3d2", "trim": "#a8936f", "floor": "wood", "light": "warm",
+              "sign": "WILLOW CREEK", "back": ["chairs_row", "tv", "sign_board", "plants"], "left": ["patient_doors"],
+              "right": ["windows"], "front": "none"}},
+    {"id": "rehab_room", "name": "Short-term rehab room (skilled nursing)", "ambience": "hospital",
+     "spec": {"kind": "hospital", "wall": "#e4ecea", "trim": "#8fa9a2", "floor": "tile", "light": "fluorescent",
+              "window": "trees", "back": ["bed", "whiteboard", "window", "ivpole"], "left": ["curtain"], "right": [], "front": "none"}},
     {"id": "conference_room", "name": "Unit conference room", "ambience": "office",
      "spec": {"kind": "room", "wall": "#e6e9ee", "trim": "#8d98a8", "floor": "carpet", "light": "fluorescent",
               "window": "city", "back": ["whiteboard", "window_big", "clock", "plants"], "left": [], "right": [], "front": "table"}},
@@ -214,7 +240,7 @@ def _cast_text() -> str:
 
 
 def _sets_text() -> str:
-    return ", ".join(f"{s['id']} ({s['name']})" for s in FIXED_SETS if s["id"] != "teaching_room")
+    return ", ".join(f"{s['id']} ({s['name']})" for s in _all_sets() if s["id"] != "teaching_room")
 
 
 LINE_SHAPE = f"""A line: {{"who": "{MARSHA}|a coworker id|narrator", "text": "1-3 short spoken sentences",
@@ -223,6 +249,13 @@ LINE_SHAPE = f"""A line: {{"who": "{MARSHA}|a coworker id|narrator", "text": "1-
   "picture": "only when moment is 'custom': one sentence describing the picture",
   "sfx": "optional: door|footsteps|monitor_alarm|pager|overhead_page|phone_ring|heartbeat|gasp",
   "pause": true only on the narrator's "Your call" line that hands the decision to the viewer}}"""
+
+
+KNOWN_SETS: list[dict] = []          # fixed sets + sets the bot built for earlier lessons (filled by write_lesson)
+
+
+def _all_sets() -> list[dict]:
+    return KNOWN_SETS or FIXED_SETS
 
 
 def plan(model: str, minutes: float, done_topics: list[str], focus: str | None = None) -> dict:
@@ -247,11 +280,12 @@ Return JSON:
   "think_like_a_nurse": "the one way of thinking this episode teaches, in one sentence",
   "real_life": "1-2 sentences: why this matters on a real shift",
   "cases": [ {{"title": "case title", "class": "class key", "set": "one set id",
+              "new_set": "only if no set fits: {{\"id\": \"snake_case\", \"name\": \"...\", \"spec\": {{\"kind\": \"hospital|room\", \"wall\": \"#hex\", \"trim\": \"#hex\", \"floor\": \"tile|wood|carpet\", \"light\": \"fluorescent|warm\", \"back\": [up to 4 of {sets_mod.BACK_PROPS}], \"left\": [0-1 of {sets_mod.SIDE_PROPS}], \"front\": \"one of {sets_mod.FRONT_PROPS}\"}}}} - then use its id as set",
               "nurse": "coworker id who calls for help", "helper": "coworker id OR '{MARSHA}' who answers",
               "helper_right": true or false (false in at least one case: the helper answers wrong and is corrected),
               "doctor": "a doctor id who gives an order or is called, or '' (use a doctor in at least 2 of the cases)",
               "angle": "triage | priority | assess-before-med | verify-or-question-order | complication | delegation | teaching | sbar-report | safety (all different)",
-              "patient": {{"name": "fictional first name", "age": number, "sex": "female|male",
+              "patient": {{"name": "Mr./Mrs. + fictional last name for adults", "age": number, "sex": "female|male",
                           "story": "admitting problem + key history in one sentence"}},
               "steps": [ {{"clock": "HH:MM", "what_happens": "...", "the_question": "what the nurse asks the helper"}} ],
               "key_point": "the nursing judgment this case teaches"}} ],
@@ -260,7 +294,20 @@ Each case has 1-3 steps (a step can be later the same shift or the next shift)."
     out = _ask(prompt, model, 1.0)
     out["classes"] = [c for c in out.get("classes", []) if c in CLASSES][:3] or [keys[0]]
     cases = [c for c in out.get("cases", []) if isinstance(c, dict) and c.get("steps")]
-    set_ids = {s["id"] for s in FIXED_SETS}
+    for c in cases:                                   # a new location the case needs: built from the kit, kept for later
+        ns = c.get("new_set")
+        if isinstance(ns, dict) and ns.get("spec") and c.get("set") not in {s["id"] for s in _all_sets()}:
+            try:
+                from .story import _fix_set
+                st = _fix_set(dict(ns, spec=dict(ns["spec"])))
+                if st["id"] and st["id"] not in {s["id"] for s in _all_sets()}:
+                    st["learned"] = True
+                    _all_sets().append(st) if KNOWN_SETS else KNOWN_SETS.extend(list(FIXED_SETS) + [st])
+                    c["set"] = st["id"]
+                    print(f"[lesson] new location built for later lessons: {st['id']} ({st['name']})")
+            except Exception as e:
+                print("[lesson] new location skipped:", e)
+    set_ids = {s["id"] for s in _all_sets()}
     for c in cases:
         c["set"] = c.get("set") if c.get("set") in set_ids - {"teaching_room"} else "patient_room"
         c["nurse"] = c.get("nurse") if c.get("nurse") in COWORKERS else rnd.choice(COWORKERS[:3])
@@ -340,7 +387,7 @@ def _clean_line(ln: dict, ids: set) -> dict | None:
 
 def _clean_case(out: dict, case: dict) -> dict:
     ids = {c["id"] for c in CAST}
-    set_ids = {s["id"] for s in FIXED_SETS}
+    set_ids = {s["id"] for s in _all_sets()}
     scenes = []
     for sc in out.get("scenes", []) if isinstance(out.get("scenes"), list) else []:
         if not isinstance(sc, dict):
@@ -420,9 +467,13 @@ Return JSON: {{"title": "max 90 chars, searchable (what students type) + curiosi
     return out
 
 
-def write_lesson(n: int, minutes: float, model: str, done_topics: list[str]) -> dict:
-    """The whole episode script. Raises if fewer than 2 cases survive the clinical review."""
+def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bible: dict | None = None) -> dict:
+    """The whole episode script. Raises if fewer than 2 cases survive the clinical review.
+    New locations a case needs are added to bible["sets"] so later lessons (and the renderer) have them."""
+    KNOWN_SETS[:] = list((bible or {}).get("sets") or FIXED_SETS)
     pl = plan(model, minutes, done_topics)
+    if bible is not None:
+        bible["sets"] = list(KNOWN_SETS)
     print(f"[lesson] Ep{n}: \"{pl['title']}\" ({pl['topic']}; {', '.join(pl['classes'])}), {len(pl['cases'])} cases planned")
     intro = [x for x in (_clean_line(l, {MARSHA}) for l in write_intro(pl, model)) if x]
     for ln in intro:
