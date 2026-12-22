@@ -809,7 +809,7 @@ class Episode:
                 nurse_id = "marsha"
             opts["seed"] = int(b.get("start", 0) * 10)          # the same patient through the whole case
             opts["patient"] = self.chars.get(b.get("patient"), {}).get("spec")     # the case's own patient, never a stranger
-            opts["said"] = ln["text"]
+            opts["text"] = opts["said"] = ln["text"]               # the numbers said are the numbers shown, narrator too
             f = clinical.compose(ln["moment"], lt, opts, bg, self.chars.get(nurse_id, self.chars.get("marsha"))["spec"])
         elif ln["moment"].startswith("pic:"):
             f = moments.render_custom(self.b["pictures"][ln["moment"][4:]]["spec"], lt, opts)

@@ -56,6 +56,16 @@ SAY = {
     "ADPIE": "add pie", "SBAR": "ess bar", "SOAPIE": "soap ee", "QSEN": "cue sen", "NANDA": "nanda",
     "HIPAA": "hippa", "PERRLA": "perla", "MRSA": "mersa", "C. diff": "see diff", "C. difficile": "see difficile",
     "PICC": "pick", "CAUTI": "caw tee", "CLABSI": "clab see", "HELLP": "help", "AIDET": "ay det",
+    # units are read in full, never as letters and slashes
+    "mL/hr": "milliliters per hour", "mL/h": "milliliters per hour", "mL/kg": "milliliters per kilogram", "mL": "milliliters",
+    "mEq/L": "milliequivalents per liter", "mEq/hr": "milliequivalents per hour", "mEq": "milliequivalents",
+    "mmol/L": "millimoles per liter", "mg/dL": "milligrams per deciliter", "g/dL": "grams per deciliter",
+    "mg/kg": "milligrams per kilogram", "mg/mL": "milligrams per milliliter", "mg": "milligrams",
+    "mcg/min": "micrograms per minute", "mcg/kg/min": "micrograms per kilogram per minute", "mcg/mL": "micrograms per milliliter",
+    "mcg": "micrograms", "units/hr": "units per hour", "units/mL": "units per milliliter", "gtt/min": "drops per minute",
+    "gtt/mL": "drops per milliliter", "L/min": "liters per minute", "beats/min": "beats per minute",
+    "breaths/min": "breaths per minute", "mm Hg": "millimeters of mercury", "mmHg": "millimeters of mercury", "kg": "kilograms",
+    "lb": "pounds",
     "RACE": "race", "PASS": "pass", "FAST": "fast", "BE FAST": "be fast",
 }
 _SAY_RE = re.compile(r"(?<![\w.])(" + "|".join(re.escape(k) for k in sorted(SAY, key=len, reverse=True)) + r")(?![\w-])")

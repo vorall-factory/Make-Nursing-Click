@@ -203,6 +203,7 @@ def _text(ctx, s, x, y, size, col, bold=True, center=True, maxw=None):
         xb, yb, tw, th, _, _ = ctx.text_extents(s)
     ctx.move_to(x - tw / 2 - xb if center else x, y)
     ctx.set_source_rgba(*col); ctx.show_text(s)
+    ctx.new_path()                                          # or the next circle drawn gets a stray line from the text
 
 
 def _ecg(ctx, x0, y0, w, h, t, col, speed=380, flat=False, fast=False):

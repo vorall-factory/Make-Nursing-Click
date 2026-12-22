@@ -40,14 +40,49 @@ BED_X, BED_TOP, BED_NEAR = 1060, 560, 900               # bed centre, far edge o
 
 
 # ================================================================== numbers said in the line
+_ONES = {w: n for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
+                                    "sixteen seventeen eighteen nineteen".split())}
+_TENS = {w: 10 * n for n, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
+_NUMBER = "|".join([*_ONES, *_TENS, "hundred", "thousand"])
+_NUMBER_RE = re.compile(rf"\b(?:{_NUMBER})\b(?:(?:[\s-]+|\s+and\s+)(?:{_NUMBER})\b)*", re.I)
+
+
+def digits(text: str) -> str:
+    """Numbers said as words become figures, so the screen shows what is said: "ninety-two over fifty-four" -> "92 over 54"."""
+    def value(m):
+        total = cur = 0
+        for w in re.findall(r"[a-z]+", m.group(0).lower()):
+            if w == "hundred":
+                cur = max(1, cur) * 100
+            elif w == "thousand":
+                total, cur = total + max(1, cur) * 1000, 0
+            elif w != "and":
+                cur += _ONES.get(w, _TENS.get(w, 0))
+        return str(total + cur)
+    text = _NUMBER_RE.sub(value, text or "")
+    return re.sub(r"(\d+) point (\d+)", r"\1.\2", text)
+
+
 def _num(text: str, rx: str, default: str) -> str:
-    m = re.search(rx, text or "", re.I)
+    """The number the line says for this device, or the default. OWNER RULE - accuracy: devices never show a made-up
+    number, so for vital signs the default is NO ("---")."""
+    m = re.search(rx, digits(text), re.I)
     return m.group(1) if m else default
 
-def _bp(text): return re.sub(r"\s*(?:/|over)\s*", "/", _num(text, r"\b(\d{2,3}\s*(?:/|over)\s*\d{2,3})\b", "118/76"))   # "92 over 54" too
-def _glucose(text): return _num(text, r"(?:sugar|glucose|bg|fingerstick|accu-?chek)[^0-9]{0,20}(\d{2,3})", "142")
-def _spo2(text): return _num(text, r"(?:sat|spo2|oxygen|o2)[^0-9]{0,20}(\d{2,3})\s*%?", "97")
-def _hr(text): return _num(text, r"(?:heart rate|hr|pulse)[^0-9]{0,15}(\d{2,3})", "88")
+
+NO = "---"
+
+
+def _n(v: str, normal: int) -> int:
+    """A device value as a number (a normal one when nothing was said): for colors and the patient's face."""
+    return int(v) if v.isdigit() else normal
+
+
+
+def _bp(text): return re.sub(r"\s*(?:/|over)\s*", "/", _num(text, r"\b(\d{2,3}\s*(?:/|over)\s*\d{2,3})\b", NO))   # "92 over 54" too
+def _glucose(text): return _num(text, r"(?:sugar|glucose|bg|fingerstick|accu-?chek)[^0-9]{0,20}(\d{2,3})", NO)
+def _spo2(text): return _num(text, r"(?:sat|spo2|oxygen|o2)[^0-9]{0,20}(\d{2,3})\s*%?", NO)
+def _hr(text): return _num(text, r"(?:heart rate|hr|pulse)[^0-9]{0,15}(\d{2,3})", NO)
 
 
 # ================================================================== chart pictures (Marsha stands beside them)
@@ -85,16 +120,16 @@ def _m_lab_results(ctx, t, o):
     ctx.rectangle(200, 110, 1520, 860); paint(ctx, hx("#f6f8fa"), INK, 6)
     ctx.rectangle(200, 110, 1520, 90); paint(ctx, TEAL)
     _text(ctx, "LAB RESULTS", 960, 170, 46, hx("#ffffff"))
-    text = (o.get("text") or "").lower()
-    rows = [("Sodium", "138", "135-145 mEq/L", "sodium"), ("Potassium", "4.1", "3.5-5.0 mEq/L", "potassium"),
-            ("Glucose", "102", "70-110 mg/dL", "glucose"), ("Creatinine", "0.9", "0.6-1.2 mg/dL", "creatinine"),
-            ("Hemoglobin", "13.2", "12-17 g/dL", "hemoglobin"), ("Platelets", "250", "150-400 K/uL", "platelet"),
-            ("INR", "1.0", "0.8-1.2", "inr")]
-    for i, (name, val, ref, key) in enumerate(rows):
+    text = digits(o.get("text")).lower()
+    rows = [("Sodium", "135-145 mEq/L", "sodium"), ("Potassium", "3.5-5.0 mEq/L", "potassium"),
+            ("Glucose", "70-110 mg/dL", "glucose"), ("Creatinine", "0.6-1.2 mg/dL", "creatinine"),
+            ("Hemoglobin", "12-17 g/dL", "hemoglobin"), ("Platelets", "150-400 K/uL", "platelet"),
+            ("INR", "0.8-1.2", "inr")]
+    for i, (name, ref, key) in enumerate(rows):
         m = re.search(key + r"[^0-9]{0,25}(\d+(?:\.\d+)?)", text)
-        flag = bool(m)
-        if m:
-            val = m.group(1)
+        val = m.group(1) if m else NO                 # only results that are said; flagged when really out of range
+        low, high = map(float, re.match(r"([\d.]+)-([\d.]+)", ref).groups())
+        flag = bool(m) and not low <= float(val) <= high
         y = 260 + i * 95
         if flag and int(t * 2) % 2 == 0:
             ctx.rectangle(220, y - 10, 1480, 86); paint(ctx, CORAL[:3] + (0.18,))
@@ -347,12 +382,7 @@ def _puppet_sh(spec):
 
 def _sick_look(name: str, text: str) -> tuple[str, bool]:
     """The patient's face matches the numbers in the line: (expression, sweating)."""
-    try:
-        g = int(_glucose(text)) if re.search(r"sugar|glucose|fingerstick", text, re.I) else 100
-        sys_bp = int(_bp(text).split("/")[0]) if re.search(r"\d{2,3}\s*(?:/|over)\s*\d{2,3}", text) else 120
-        sat = int(_spo2(text)) if re.search(r"sat|spo2|oxygen", text, re.I) else 98
-    except ValueError:
-        g, sys_bp, sat = 100, 120, 98
+    g, sys_bp, sat = _n(_glucose(text), 100), _n(_bp(text).split("/")[0], 120), _n(_spo2(text), 98)
     if g < 70:
         return "worried", True                     # low sugar: shaky, sweaty
     if sat < 92 or sys_bp < 90 or name in ("bleeding",):
@@ -441,7 +471,7 @@ def _held_item(kind, text):
     if kind == "meter":
         ctx.rectangle(c - 30, c - 46, 60, 92); paint(ctx, hx("#3a4650"), INK, 3)
         ctx.rectangle(c - 22, c - 38, 44, 34); paint(ctx, hx("#d7f3e8"))
-        _text(ctx, _glucose(text), c, c - 13, 20, CORAL if int(_glucose(text)) < 70 else DEEP)
+        _text(ctx, _glucose(text), c, c - 13, 20, CORAL if _n(_glucose(text), 100) < 70 else DEEP)
         ctx.rectangle(c - 5, c - 70, 10, 26); paint(ctx, hx("#ffffff"), INK, 2)
     elif kind in ("syringe", "pen"):
         ctx.save(); ctx.translate(c, c); ctx.rotate(-0.6)
@@ -482,7 +512,7 @@ def _closeup(kind, t, text, r=250):
     c = r
     if kind == "glucose":
         v = _glucose(text)
-        col = CORAL if int(v) < 70 or int(v) > 250 else DEEP
+        col = CORAL if _n(v, 100) < 70 or _n(v, 100) > 250 else DEEP
         ctx.rectangle(c - 120, c - 170, 240, 340); paint(ctx, lin(0, 0, 0, s, [(0, hx("#4b5a66")), (1, hx("#2c3640"))]), INK, 5)
         ctx.rectangle(c - 95, c - 140, 190, 150); paint(ctx, hx("#d7f3e8"))
         _text(ctx, v if t > 1.0 else "...", c, c - 50, 80, col); _text(ctx, "mg/dL", c, c - 4, 26, DEEP, bold=False)
@@ -494,11 +524,11 @@ def _closeup(kind, t, text, r=250):
         _text(ctx, f"HR {_hr(text)}", c, c + 150, 40, DEEP)
     elif kind == "spo2":
         v = _spo2(text)
-        col = MINT if int(v) >= 94 else (hx("#f2c94c") if int(v) >= 90 else CORAL)
-        _dev_screen(ctx, c, c - 20, 320, 220, "SpO2", f"{v}%", "pulse ox", col)
+        col = MINT if _n(v, 98) >= 94 else (hx("#f2c94c") if _n(v, 98) >= 90 else CORAL)
+        _dev_screen(ctx, c, c - 20, 320, 220, "SpO2", f"{v}%" if v != NO else v, "pulse ox", col)
         _ecg(ctx, c - 160, c + 110, 320, 80, t, TEAL)
     elif kind == "pump":
-        rate = _num(text, r"(\d{1,4})\s*(?:ml|mL)\s*(?:/|an?|per)\s*h", "")
+        rate = _num(text, r"(\d{1,4})\s*(?:ml|milliliters?)\s*(?:/|an?|per)\s*h", "")
         _dev_screen(ctx, c, c - 30, 330, 220, "RATE", rate or "---", "mL/hr" if rate else "as ordered")   # never a made-up rate
         for k, col in enumerate(("#27ae60", "#f2c94c", "#e74c3c")):
             ctx.rectangle(c - 150 + k * 110, c + 120, 80, 50); paint(ctx, hx(col), INK, 3)
@@ -732,7 +762,7 @@ def render_board(name, t, opts):
 
 def compose(name: str, t: float, opts: dict, bg: np.ndarray, nurse: dict) -> np.ndarray:
     """A clinical scene: the real set, the whole patient and the whole nurse, and the close-up circle."""
-    text = opts.get("text") or opts.get("said") or ""
+    text = digits(opts.get("text") or opts.get("said"))
     seed = int(opts.get("seed", 0))
     f = bg.copy()
     if name in BOARDS:                                   # chart on screen + Marsha beside it, full body
