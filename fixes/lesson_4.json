@@ -833,9 +833,7 @@
    "text": "You have got this! Hit subscribe so the next tricky topic finally clicks for you too.",
    "expr": "happy",
    "pose": "wave",
-   "style": "say",
-   "moment": "custom",
-   "picture": "Nurse Marsha smiling warmly and waving goodbye in front of the Make Nursing Click studio board."
+   "style": "say"
   }
  ],
  "youtube": {

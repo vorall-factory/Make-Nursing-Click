@@ -142,4 +142,14 @@ for website in (False, True):
     assert os.path.getsize(mp4) > 10000, "video not written"
     print(f"[check] {'website study day' if website else 'public lesson'} OK: {len(script['cases'])} cases, "
           f"{ep.total / 60:.1f} min timeline")
+# OWNER RULE: nobody on screen ever has a third arm - people come only from engine/puppet.py
+from engine import moments as _m  # noqa: E402
+assert not hasattr(_m, "_person_side")
+for _kind in ("person", "nurse", "doctor"):
+    for _pose in ("stand", "walk", "run", "sit", "lie", "wave", "arms_up", "kneel", "point", "clipboard", "crossed"):
+        _drawn, _real = [], _m._who
+        _m._who = lambda *a, **k: (_drawn.append(1), _real(*a, **k))
+        _m.render_custom({"background": "plain", "parts": [dict(_m.clean_spec({"parts": [{"type": _kind}]})["parts"][0], pose=_pose)]}, 1.0, {})
+        _m._who = _real
+        assert len(_drawn) == (0 if _pose == "lie" else 1), (_kind, _pose)
 print("[check] all good")

@@ -166,6 +166,10 @@ def design_pictures(bible: dict, ol: dict, model: str) -> None:
         for ln in sc.get("lines", []):
             if ln.get("moment") == "custom":
                 todo.append((ln, sc))
+    for ln, _sc in todo:                               # Marsha talking to the viewer is shown as herself, in the studio
+        if re.search(r"\b(marsha|host)\b", str(ln.get("picture") or ""), re.I) and ln.get("who") == "marsha":
+            ln["moment"] = None
+    todo = [(ln, sc) for ln, sc in todo if ln.get("moment")]
     if not todo:
         return
     need = []

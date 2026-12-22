@@ -815,10 +815,11 @@ class Episode:
         opts = {"time": b.get("time", "day"), "hour": b.get("hour", 10), "minute": b.get("minute", 0),
                 "skin": moments.SKINS[k % len(moments.SKINS)] if ln["moment"] in ("patient_bed", "iv_drip", "stretcher") else host.get("skin", "#6b4128"),
                 "scrubs": host.get("top", "#5b8fd6"), "text": ln["text"] if ln.get("who") != NARRATOR else "",
-                "caller": ln.get("caller"), "seed": k, "hospital": (self.hospital or "").upper()}
+                "caller": ln.get("caller"), "seed": k, "cast": {c: v["spec"] for c, v in self.chars.items() if not c.startswith("patient")},
+                "here": [c for c in (b.get("chars") or []) if isinstance(c, str)], "hospital": (self.hospital or "").upper()}
         sick = self.chars.get(b.get("patient"), {}).get("spec")
         if sick and ln["moment"] in ("patient_bed", "iv_drip", "stretcher"):
-            opts["skin"] = sick["skin"]                         # the arm with the IV is this patient's arm
+            opts["skin"], opts["patient"] = sick["skin"], sick     # the case's own patient, not a stranger
         opts["vitals"] = clinical.vitals([e["text"] for e in self.events if e.get("block") is b and e.get("text") and e["start"] <= ln["start"]])
         lt = max(0.0, t - ln["start"] + 0.2)
         if ln["moment"] in clinical.SCENES or ln["moment"] in clinical.BOARDS:
@@ -842,7 +843,8 @@ class Episode:
             opts["text"] = opts["said"] = ln["text"]               # the numbers said are the numbers shown, narrator too
             f = clinical.compose(ln["moment"], lt, opts, bg, self.chars.get(nurse_id, self.chars.get("marsha"))["spec"])
         elif ln["moment"].startswith("pic:"):
-            f = moments.render_custom(self.b["pictures"][ln["moment"][4:]]["spec"], lt, opts)
+            pic = self.b["pictures"][ln["moment"][4:]]
+            f = moments.render_custom(pic["spec"], lt, dict(opts, desc=pic.get("desc", "")))
         else:
             f = moments.render(ln["moment"], lt, opts)
         # OWNER RULE: the same picture never looks the same twice - each line gets its own camera:
