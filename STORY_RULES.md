@@ -19,6 +19,7 @@ changes, change the code named beside it and this page together. Do not copy rul
 - Anime first: a real, ongoing situation on the unit, with a patient who talks. Never a classroom scene.
 - 3 cases. Each has 2-3 nursing decisions. The narrator says "Your call", the video pauses, then the decision is explained.
 - A wrong answer from a coworker is always corrected, with the reason. Doctors are respectful; nurses speak up politely.
+- Only the cast and the patient speak. For anyone else (a daughter, a porter) the narrator says who is talking.
 - A nursing student never takes, reads back or carries out a phone order. The licensed nurse does.
 - **The same patient is always the same person**: one voice, one look, one age, kept in `bible.json` under "patients".
 - **"Next time" is a promise**: the teaser is about the topic that really comes next.

@@ -334,7 +334,7 @@ def _quiz_layout(d, stem: str, options: tuple, sata: bool, scale: float):
     fq, fo = font("Inter-Bold.otf", round(44 * scale)), font("Inter-Bold.otf", round(36 * scale))
     q_step, o_step = round(56 * scale), round(46 * scale)
     stem_lines = wrap(stem, fq, QUIZ_W - 330, d)
-    opt_lines = [wrap(o, fo, QUIZ_W - 250, d) for o in options]
+    opt_lines = [wrap(o, fo, QUIZ_W - 304, d) for o in options]
     y = (150 if sata else 100) + q_step * len(stem_lines) + 22
     y += sum(round(34 * scale) + o_step * len(ls) + 16 for ls in opt_lines)
     return fq, fo, q_step, o_step, stem_lines, opt_lines, y
@@ -360,6 +360,8 @@ def quiz_card(stem: str, options: tuple, answer: tuple, label: str, sata: bool, 
         tw = d.textlength("SELECT ALL THAT APPLY", font=fs)
         d.rounded_rectangle((48, 84, 48 + tw + 32, 130), radius=10, fill=BRAND_CORAL + (255,))
         d.text((64, 90), "SELECT ALL THAT APPLY", font=fs, fill=(255, 255, 255, 255))
+    def tint(a: int, over=BRAND_DEEP) -> tuple:              # a solid color: a see-through one would let the room show in
+        return tuple(round(c + (255 - c) * a / 255) for c in over) + (255,)
     scale = 1.0
     while True:
         fq, fo, q_step, o_step, stem_lines, opt_lines, bottom = _quiz_layout(d, stem, options, sata, scale)
@@ -376,23 +378,23 @@ def quiz_card(stem: str, options: tuple, answer: tuple, label: str, sata: bool, 
         dim = reveal and i not in answer
         h = round(34 * scale) + o_step * len(lines)
         box = (48, y, Wp - 62, y + h)
-        fill = (39, 174, 96, 255) if right else ((255, 255, 255, 40) if dim else (255, 255, 255, 30))
-        d.rounded_rectangle(box, radius=18, fill=fill, outline=(255, 255, 255, 90 if not right else 255), width=3)
+        fill = (39, 174, 96, 255) if right else tint(14 if dim else 34)
+        d.rounded_rectangle(box, radius=18, fill=fill, outline=tint(90 if not right else 255), width=3)
         r = min(28, h / 2 - 6)
-        d.ellipse((98 - r, y + h / 2 - r, 98 + r, y + h / 2 + r), fill=(255, 255, 255, 255 if not dim else 120))
+        d.ellipse((98 - r, y + h / 2 - r, 98 + r, y + h / 2 + r), fill=tint(255 if not dim else 120))
         fl_ = font("Inter-ExtraBold.otf", round(40 * r / 28))
         letter = "ABCD"[i]
         lw = d.textlength(letter, font=fl_)
-        d.text((98 - lw / 2, y + h / 2 - 25 * r / 28), letter, font=fl_, fill=BRAND_DEEP + (255 if not dim else 120,))
+        d.text((98 - lw / 2, y + h / 2 - 25 * r / 28), letter, font=fl_, fill=BRAND_DEEP + (255,))
         for k, l in enumerate(lines):
-            d.text((150, y + round(17 * scale) + k * o_step), l, font=fo, fill=(255, 255, 255, 255 if not dim else 110))
+            d.text((150, y + round(17 * scale) + k * o_step), l, font=fo, fill=tint(255 if not dim else 120))
         if right:
             cx, cy = Wp - 110, y + h / 2
             d.line([(cx - 18, cy), (cx - 4, cy + 14), (cx + 22, cy - 16)], fill=(255, 255, 255, 255), width=8)
         y += h + 16
     # countdown ring (top right)
     cx, cy, r = Wp - 130, 120, 70
-    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(255, 255, 255, 25), outline=(255, 255, 255, 60), width=10)
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=tint(25), outline=tint(60), width=10)
     if not reveal:
         frac = seconds_left / max(1, total)
         d.arc((cx - r, cy - r, cx + r, cy + r), -90, -90 + 360 * frac, fill=BRAND_CORAL + (255,), width=12)
@@ -702,12 +704,12 @@ class Episode:
         spec.setdefault("id", set_id)
         return sets.render(spec, self.hospital)
 
-    def _faces(self, b: dict, pos: dict, M) -> list[tuple[float, float, float, float]]:
+    def _faces(self, b: dict, pos: dict, M, skip=None) -> list[tuple[float, float, float, float]]:
         """Screen boxes of every patient's face in this scene (in bed or standing), after the camera move."""
         boxes = []
         bedded = self._bedded(b)
         for c in b.get("chars", []):
-            if not self.chars.get(c, {}).get("guest") or c not in pos:
+            if c == skip or not self.chars.get(c, {}).get("guest") or c not in pos:
                 continue
             x, feet = pos[c]
             if c in bedded:
@@ -715,15 +717,16 @@ class Episode:
                 top = clinical.BED_TOP + 70 - ((puppet.OY + 600) * k - 15) + (puppet.OY - 30) * k
                 size, x = k * 300, min(max(x, 520), W - 520)
             else:
-                top, size = feet - CHAR_H * 0.98, CHAR_H * 0.27
+                tall = CHAR_H * (clinical.CHILD_SIZE if self.chars[c]["spec"].get("child") else 1)
+                top, size = feet - tall * 0.98, tall * 0.27
             x0, x1 = M[0, 0] * (x - size / 2) + M[0, 2], M[0, 0] * (x + size / 2) + M[0, 2]
             y0, y1 = M[1, 1] * top + M[1, 2], M[1, 1] * (top + size) + M[1, 2]
             boxes.append((x0 - 20, y0 - 20, x1 + 20, y1 + 20))
         return boxes
 
-    def _clear_faces(self, b, pos, M, bx, by, w, h, mx):
+    def _clear_faces(self, b, pos, M, bx, by, w, h, mx, standing=None):
         """OWNER RULE: a speech bubble never covers a patient's face - it moves to the side of the face."""
-        faces = self._faces(b, pos, M)
+        faces = self._faces(b, pos, M, standing)       # a standing speaker: the bubble sits above their own head
 
         def hits(x, y):
             return any(x < f[2] and x + w > f[0] and y < f[3] and y + h > f[1] for f in faces)
@@ -1028,7 +1031,7 @@ class Episode:
                 c = self.chars[ln["who"]]
                 pos = self._positions(b["chars"], self.sets[b["set"]]["spec"].get("kind"), b["kind"], self._bedded(b))
                 x, feet = pos.get(ln["who"], (W // 2, 1060))
-                head_top = feet - CHAR_H * 0.98
+                head_top = feet - CHAR_H * 0.98 * (clinical.CHILD_SIZE if c["spec"].get("child") else 1)
                 mx = M[0, 0] * x + M[0, 2]
                 my = M[1, 1] * (head_top + CHAR_H * 0.05) + M[1, 2]
                 img, tip = bubble(text, shown, ln.get("style", "say"), _tag(c["name"]), c.get("color", "#b3202b"),
@@ -1047,7 +1050,8 @@ class Episode:
                     iw, ih = dims(img)
                     tx, ty = mx + (70 if right else -70), clinical.BED_TOP + 70 - int((puppet.OY + 600) * bk) + int(298 * bk)
                     bx, by = tx - tip[0], max(10, ty - tip[1])
-                bx, by = self._clear_faces(b, pos, M, bx, by, iw, ih, mx)
+                bx, by = self._clear_faces(b, pos, M, bx, by, iw, ih, mx,
+                                           None if ln["who"] in self._bedded(b) else ln["who"])
                 paste(f, img, bx, by)
         return f
 
@@ -1070,7 +1074,7 @@ def thumbnail(script: dict, bible: dict, out_jpg: str):
     arr[:, :760] = (arr[:, :760] * (1 - grad) + np.array(BRAND_DEEP) * grad).astype(np.uint8)
     if "marsha" in chars:
         a, an = puppet.render(chars["marsha"]["spec"], "point", "happy", 1, False, -0.6, 1180, flip=True)
-        paste_px(arr, a, 1010 - an["feet"][0], 720 + 470 - an["feet"][1])
+        paste_px(arr, a, 1010 - an["feet"][0], 720 + 510 - an["feet"][1])
     im = Image.fromarray(arr)
     d = ImageDraw.Draw(im)                                       # the thumbnail is laid out in its own 1280x720 pixels
     font = _px_font

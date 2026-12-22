@@ -712,6 +712,19 @@ def vest(ctx, spec, b):
     paint(ctx, sh(c, 1.15), INK, 3)
 
 
+def _letters(ctx, spec, x: float, y: float, words: str):
+    """Words worn on the body. When the picture will be flipped they are drawn mirrored first, so they always read right."""
+    ctx.save()
+    if spec.get("mirrored"):
+        e = ctx.text_extents(words)
+        ctx.translate(2 * x + 2 * e[0] + e[2], 0)
+        ctx.scale(-1, 1)
+    ctx.move_to(x, y)
+    ctx.show_text(words)
+    ctx.restore()
+    ctx.new_path()
+
+
 def embroidery(ctx, spec):
     """Embroidered name on the vest's chest (screen-right panel), beside the zip."""
     name = spec.get("embroidery")
@@ -719,7 +732,7 @@ def embroidery(ctx, spec):
         ctx.select_font_face("DejaVu Serif", cairo.FONT_SLANT_ITALIC, cairo.FONT_WEIGHT_BOLD)
         for k, line in enumerate(str(name).split("\n")[:2]):
             ctx.set_font_size(9.5 if k == 0 else 8.5)
-            ctx.move_to(35, 282 + k * 12); ctx.set_source_rgba(0.93, 0.93, 0.95, 0.95); ctx.show_text(line)
+            ctx.set_source_rgba(0.93, 0.93, 0.95, 0.95); _letters(ctx, spec, 35, 282 + k * 12, line)
 
 
 def badge_reel(ctx, spec):
@@ -738,7 +751,7 @@ def badge_reel(ctx, spec):
         ctx.rectangle(-18, yy, 34, 4); paint(ctx, hx("#9aa3ab"))
     ctx.rectangle(-26, 18, 52, 24); paint(ctx, hx("#e2187b"))
     ctx.select_font_face("DejaVu Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(17)
-    ctx.move_to(-13, 37); ctx.set_source_rgba(1, 1, 1, 1); ctx.show_text("RN")
+    ctx.set_source_rgba(1, 1, 1, 1); _letters(ctx, spec, -13, 37, "RN")
     ctx.restore()
 
 
@@ -845,7 +858,7 @@ def _render_cached(key, pose, expr, mouth, blink, look, height):
 def render(spec: dict, pose="stand", expr="neutral", mouth=0, blink=False, look=0.0, height=800, flip=False):
     """RGBA image of the character + anchors (feet, mouth) in image pixels."""
     look = round(max(-1.0, min(1.0, look)) * 2) / 2
-    img = _render_cached(_key(spec), pose, expr, int(mouth), bool(blink), (-look if flip else look), int(height))
+    img = _render_cached(_key(dict(spec, mirrored=True) if flip and "vest" in spec.get("extras", []) else spec), pose, expr, int(mouth), bool(blink), (-look if flip else look), int(height))
     s = height / 1000.0
     feet = ((OX) * s, (OY + 1000) * s)
     mouth_xy = ((OX) * s, (OY + 100 + 54) * s)

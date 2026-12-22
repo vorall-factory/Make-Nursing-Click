@@ -51,6 +51,7 @@ OWNER_SLOTS = ["05:00", "12:00", "19:00"]
 SHORT_DELAY_H = 2
 AHEAD_H = 44                       # work up to 2 days ahead
 REVIEW_WAIT_H = 14                 # a lesson reviewed only by the lite model waits for the best one until this close to its slot
+WEBSITE_WAIT_UNTIL = 9             # the 3:23 AM website run may wait for that review; the 10:23 AM backup run never does
 REMAKE_MIN = 20                    # a scheduled video is only swapped if it is still this many minutes from going public
 SOUND_FOLDERS = ("hospital", "office", "quiet")
 
@@ -174,6 +175,20 @@ def load_sounds(drive, folder: str) -> None:
         print("[sound] recordings skipped:", e)
 
 
+def settle_reviews(script: dict, model: str, save) -> bool:
+    """OWNER RULE - accuracy: cases reviewed only by the lite model are reviewed again by the best one.
+    True when nothing is waiting any more. If the best model rejects the lesson, its draft is thrown away so the next try
+    writes a new one instead of paying for the same review again."""
+    if lesson.light_reviews(script):
+        try:
+            lesson.review_again(script, model)
+        except RuntimeError:
+            save({})
+            raise
+        save(script)
+    return not lesson.light_reviews(script)
+
+
 def file_in_playlists(yt, state: dict, report: list[str]) -> None:
     """Every recent lesson into the playlist of each of its classes. One playlist failing never stops the others, and a
     lesson that missed one is repaired by the next run."""
@@ -249,6 +264,10 @@ def run_website(args, cfg: dict, model: str, drive, folder, read, write, local: 
         story.make_plain(script, model)
         script["plain_checked"] = True
         write(draft_name, script)
+    if not settle_reviews(script, model, lambda s: write(draft_name, s)) and not args.dry_run \
+            and dt.datetime.now(ZoneInfo(OWNER_TZ)).hour < WEBSITE_WAIT_UNTIL:
+        print("[website] the best model has no free quota left for the clinical review - the backup run tries again")
+        return 0
     lesson.sync_patients(script, bible)
     prepare_pictures(script, bible, model)
     load_sounds(drive, folder)
@@ -418,7 +437,8 @@ def remake(args, cfg: dict, model: str, drive, folder, read, write, write_state,
         def story_log():
             for h in bible.get("story_log", []):
                 if h.get("n") == n:
-                    h.update(note=script.get("story_note", ""), open=script.get("teaser", ""))
+                    h.update(note=script.get("story_note", ""), open=script.get("teaser", ""),
+                             patients=[g["name"] for g in script.get("guests", [])])
             write("bible.json", bible)
 
         steps = [("old video set to private", lambda: yt.retire(old)), ("thumbnail", lambda: yt.set_thumbnail(vid, jpg)),
@@ -504,14 +524,12 @@ def run(args) -> int:
         story.make_plain(script, model)
         script["plain_checked"] = True
         write(draft_name, script)
-    if lesson.light_reviews(script):             # OWNER RULE - accuracy: the best model reviews a lesson before it airs
-        lesson.review_again(script, model)
-        write(draft_name, script)
-        if lesson.light_reviews(script) and not args.publish_now and not args.dry_run and slot - now > dt.timedelta(hours=REVIEW_WAIT_H):
-            write("bible.json", bible)
-            print("[engine] the best model has no free quota left for the clinical review - the script is saved, and the "
-                  "next run reviews and renders it (there is still time before its slot)")
-            return 0
+    if not settle_reviews(script, model, lambda s: write(draft_name, s)) and not args.publish_now and not args.dry_run \
+            and slot - now > dt.timedelta(hours=REVIEW_WAIT_H):
+        write("bible.json", bible)
+        print("[engine] the best model has no free quota left for the clinical review - the script is saved, and the "
+              "next run reviews and renders it (there is still time before its slot)")
+        return 0
     lesson.sync_patients(script, bible)
     prepare_pictures(script, bible, model)
     write("bible.json", bible)
@@ -567,7 +585,7 @@ def run(args) -> int:
         try:
             yt.set_thumbnail(vid, jpg)
         except Exception as e:
-            report.append(f"<p>⚠️ Thumbnail not set ({e}). Phone-verify the channel in YouTube Studio to allow custom thumbnails.</p>")
+            report.append(f"<p>⚠️ Thumbnail not set ({html.escape(str(e))}). Phone-verify the channel in YouTube Studio to allow custom thumbnails.</p>")
         light = lesson.light_reviews(script)
         if light:
             report.append("<p>⚠️ Please watch these cases before it airs: only the lighter model was free for their clinical "
@@ -580,7 +598,7 @@ def run(args) -> int:
             write_state(state)
             report.append(f"<p>📱 Short ({sl:.0f} s) scheduled for {spub.astimezone(tz):%a %I:%M %p}.</p>")
         except Exception as e:
-            report.append(f"<p>⚠️ Short not posted ({e}).</p>")
+            report.append(f"<p>⚠️ Short not posted ({html.escape(str(e))}).</p>")
         try:
             google_io.send_email(cfg["alert_email"], f"{SHOW}: lesson {n} scheduled", "".join(report))
         except Exception as e:

@@ -54,7 +54,7 @@ PROGRAM: dict[str, tuple[str, list[str]]] = {
         "asthma in children", "fever and febrile seizures", "immunization schedule basics", "child abuse warning signs", "pediatric pain",
         "congenital heart defects", "cystic fibrosis", "talking to children and including the parent", "pediatric med safety"]),
     "mental": ("Psychiatric & Mental Health Nursing", [
-        "therapeutic communication", "suicide risk assessment and safety", "depression", "bipolar disorder and lithium", "schizophrenia",
+        "therapeutic communication in mental health: what to say and what not to say", "suicide risk assessment and safety", "depression", "bipolar disorder and lithium", "schizophrenia",
         "anxiety and panic", "substance withdrawal: alcohol and CIWA", "eating disorders", "de-escalation of an agitated patient",
         "restraint and seclusion rules", "personality disorders", "dementia care and communication", "PTSD and trauma-informed care"]),
     "community": ("Community & Public Health Nursing", [

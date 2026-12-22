@@ -338,8 +338,9 @@ def back_prop(ctx, name, x, spec, rnd, hospital_name):
                 smooth(ctx, [(x0, y0), ((x0 + x1) / 2 - 14, (y0 + y1) / 2), (x1, y1), ((x0 + x1) / 2 + 14, (y0 + y1) / 2)])
                 paint(ctx, hx("#3f9b5f" if i % 2 else "#2f7e4b"))
     elif name == "sign_board":
-        ctx.rectangle(x - 200, 240, 400, 60); paint(ctx, hx("#1f2b4d"), INK, 3)
-        text(ctx, hospital_name.upper()[:28], x, 280, 26)
+        half = max(150, len(hospital_name[:34]) * 9.5 + 24)      # as wide as the name, above the door sign and windows
+        ctx.rectangle(x - half, 176, 2 * half, 52); paint(ctx, hx("#1f2b4d"), INK, 3)
+        text(ctx, hospital_name.upper()[:34], x, 211, 24)
 
 
 def side_prop(ctx, name, side, spec, rnd):

@@ -45,6 +45,8 @@ RULES = f"""SHOW RULES (owner rules, always follow):
   facility's policy". Never invent lab ranges, drugs or guidelines. Never give personal medical advice to viewers.
 - Teach NURSING JUDGMENT: what to assess first, what is normal vs not, what to hold, when to call the provider, safety
   first (airway, breathing, circulation), the nursing process, priorities, delegation, patient teaching.
+- SCOPE (owner rule): Mike is a nursing STUDENT. He never takes, reads back or carries out a doctor's order by himself and
+  never phones a doctor; a licensed nurse (Jordan, Priya, Tasha or Marsha) does that, and stands with him for any med.
 - A coworker's wrong answer is ALWAYS corrected clearly in the same case, with the reason.
 - DOCTORS ARE PART OF THE CARE TEAM (owner rule): many cases involve a doctor - a verbal or phone order ("push 4 mg of
   morphine IV"), a written post-op order, rounds, or the nurse calling the doctor with SBAR. The teaching angle is
@@ -271,9 +273,10 @@ def sync_patients(script: dict, bible: dict) -> None:
         g = c.get("patient_char")
         if not isinstance(g, dict):
             continue
-        m = re.search(r"patient, (\d+)", g.get("role", ""))
+        m = re.search(r"patient, (\d+)(?:, (.+))?", g.get("role", ""))
         sex = "male" if g.get("voice", "")[1:2] == "m" else "female"
-        fresh = patient_character({"patient": {"name": g["name"], "age": m.group(1) if m else 50, "sex": sex}}, k, used)
+        fresh = patient_character({"patient": {"name": g["name"], "age": m.group(1) if m else 50, "sex": sex,
+                                               "story": (m.group(2) or "") if m else ""}}, k, used)
         g.update(voice=fresh["voice"], spec=fresh["spec"], speed=fresh["speed"])
         used.add(g["voice"])
     script["guests"] = [c["patient_char"] for c in script.get("cases", []) if c.get("patient_char")]
@@ -449,8 +452,10 @@ THE PATIENT TALKS: {pat['id']} is {pat['name']} - give them real lines (how they
 CASE PLAN: {_j(case)}
 
 THIS IS A STORY, NOT A CLASSROOM (owner rule): the case plays out live like an anime episode worth watching.
+ONLY the cast and {pat['id']} speak. Family and other people are at the bedside but have no lines: the patient, a nurse or
+the narrator tells us what they say.
 Write 2-4 scenes of a REAL ONGOING SITUATION (about 420-520 words of dialogue in total): nurses working, the patient
-talking with them ({pat['id']}), maybe family or the doctor, small realistic moments (call light, vitals, meds,
+talking with them ({pat['id']}), maybe the doctor, small realistic moments (call light, vitals, meds,
 a worried question). Scenes are not built around one question - the story flows, and 2-3 NURSING DECISIONS come up
 naturally along the way (who/what first, an order to check, a change in the patient, delegation, teaching).
  - {case['nurse']} and {case['helper']} work the case together; at the first decision {case['helper']} answers {'correctly, explaining why' if case.get('helper_right', True) else 'WRONG at first (a common student mistake); then someone corrects it clearly with the reason'}.
@@ -483,7 +488,7 @@ def _speaker(raw, ids: set) -> str:
     w = str(raw or "").strip()
     if w in ids or w == NARRATOR:
         return w
-    if _GUESTS and re.match(r"(the )?(patient|client|resident|pt)\b|patient\d", w.lower()):
+    if _GUESTS and re.fullmatch(r"(the )?(patient|client|resident|pt)[\s_-]*\d*", w.lower()):
         return _GUESTS[0]["id"]                       # "patient" / a wrong patient number: never the narrator's voice
     low = re.sub(r"^(nurse|dr\.?|doctor)\s+", "", w.lower()).strip()
     for c in CAST + [p for p in _GUESTS if p.get("id") in ids]:
@@ -504,6 +509,11 @@ def _clean_line(ln: dict, ids: set) -> dict | None:
     if not str(ln["text"]).strip():
         return None
     who = _speaker(ln["who"], ids)
+    raw = re.sub(r"[\s_]+", " ", re.sub(r"\d+$", "", str(ln["who"]))).strip()
+    if who == NARRATOR and _GUESTS and raw and not re.search(r"narrat|voice|host|viewer|you\b", raw, re.I):
+        # someone with no drawing or voice of their own (a daughter, a porter): the narrator says who is talking
+        ln["text"] = f'{raw[:1].upper() + raw[1:]} says, "{str(ln["text"]).strip()}"'
+        ln["pause"] = False
     your_call = bool(re.match(r"\s*your call\b", str(ln["text"]), re.I))
     if your_call:                                     # owner rule: the narrator hands the decision over, then it pauses
         who = NARRATOR
@@ -671,6 +681,7 @@ def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bib
         bible["sets"] = list(KNOWN_SETS)
     voices_used: set = set()
     print(f"[lesson] Ep{n}: \"{pl['title']}\" ({pl['topic']}; {', '.join(pl['classes'])}), {len(pl['cases'])} cases planned")
+    _GUESTS[:] = []
     intro = [x for x in (_clean_line(l, {MARSHA}) for l in write_intro(pl, model)) if x]
     for ln in intro:
         ln["who"] = MARSHA if ln["who"] != NARRATOR else NARRATOR
@@ -701,6 +712,15 @@ def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bib
             print(f"[lesson] case '{written['title']}' dropped by the clinical review: {issues[:3]}")
     if len(cases) < 2:
         raise RuntimeError("fewer than 2 cases passed the clinical review - writing a new episode")
+    if not any(_has_sata(c) for c in cases):                  # the review removed it: one more try, reviewed like the rest
+        extra = json.loads(json.dumps(cases[-1]))
+        add_sata(extra, model)
+        if _has_sata(extra):
+            ok, fixed, _ = review_case(pl, extra, model)
+            if ok and _has_sata(fixed) and len(fixed["questions"]) >= len(extra["questions"]):
+                cases[-1] = fixed
+                next(r for r in review_log if r["case"] == fixed["title"])["light"] = gemini.last_was_lite()
+    _GUESTS[:] = []                                           # the closing is Marsha's alone
     recap = [x for x in (_clean_line(l, {MARSHA}) for l in write_recap(pl, model, website)) if x]
     meta = youtube_meta(pl, model)
     script = {"n": n, "title": pl["title"], "topic": pl["topic"], "classes": pl["classes"],
@@ -730,15 +750,16 @@ def light_reviews(script: dict) -> list[str]:
 def review_again(script: dict, model: str) -> None:
     """A saved draft whose reviews were light: those cases are reviewed again, now with the best model if it has room."""
     todo = light_reviews(script)
-    kept = []
+    kept, room = [], True
     for c in script["cases"]:
-        if c["title"] in todo:
+        if room and c["title"] in todo:
             ok, fixed, issues = review_case(script, c, model)
-            strong = not gemini.last_was_lite()
+            strong = room = not gemini.last_was_lite()         # no room left: the other cases keep waiting too
             if strong and not ok:
                 ok, fixed, more = review_case(script, fixed, model)
                 issues += more
-            log = next(r for r in script["review"] if r["case"] == c["title"])
+                strong = room = not gemini.last_was_lite()
+            log = next(r for r in script["review"] if r["case"] == c["title"] and r.get("light"))
             if strong:
                 log.update(cleared=ok and bool(fixed["questions"]), light=False, issues=log["issues"] + issues)
                 print(f"[lesson] '{c['title']}' reviewed again with the best model: {'cleared' if log['cleared'] else 'dropped'}")

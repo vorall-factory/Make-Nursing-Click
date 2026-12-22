@@ -6,7 +6,7 @@ name: Test after every change
 on:
   push:
     branches: [main]
-    paths: ["engine/**", "tests/**", "config.yaml", "requirements.txt"]
+    paths: ["engine/**", "tests/**", "config.yaml", "requirements.txt", ".github/workflows/**"]
   workflow_dispatch:
 
 concurrency:
@@ -41,3 +41,5 @@ jobs:
           pip uninstall -y -q spacy-curated-transformers curated-transformers curated-tokenizers || true
       - name: Whole pipeline on sample answers (no Gemini, nothing uploaded)
         run: python tests/fake_run.py
+      - name: Whole run with a pretend Drive, YouTube and Gemini (slots, waiting, remakes, website, watchdog)
+        run: python tests/flow_run.py

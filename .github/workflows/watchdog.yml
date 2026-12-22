@@ -1,13 +1,14 @@
 name: Safety watchdog
 
 on:
-  schedule:                  # checks the next slot (5 AM / 12 PM / 7 PM) well before it, so a crash is repaired in time
-    - cron: "7 5 * * *"      # 12:07 AM New York
-    - cron: "7 8 * * *"      # 3:07 AM - last chance before 5 AM
-    - cron: "7 13 * * *"     # 8:07 AM
-    - cron: "7 15 * * *"     # 10:07 AM - last chance before 12 PM
-    - cron: "7 20 * * *"     # 3:07 PM
-    - cron: "7 22 * * *"     # 5:07 PM - last chance before 7 PM
+  schedule:                  # checks the next slot (5 AM / 12 PM / 7 PM) well before it, so a crash is repaired in time.
+    # GitHub starts these up to an hour late and a lesson takes up to 2 hours, so the last check is about 4 hours ahead.
+    - cron: "7 3 * * *"      # 10:07 PM New York (winter; one hour later in summer)
+    - cron: "7 6 * * *"      # 1:07 AM - last check before 5 AM
+    - cron: "7 11 * * *"     # 6:07 AM
+    - cron: "7 13 * * *"     # 8:07 AM - last check before 12 PM
+    - cron: "7 18 * * *"     # 1:07 PM (also the website study day)
+    - cron: "7 20 * * *"     # 3:07 PM - last check before 7 PM
   workflow_dispatch:
 
 permissions:

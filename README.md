@@ -5,7 +5,7 @@ Animated nursing study lessons (15–20 min) with Nurse Marsha, made and schedul
 **Schedule:** 3 lessons a day (5 AM, 12 PM, 7 PM New York), 7 days a week, each with its own Short (a full mini-case,
 75 s – 2:50) 2 hours later. The bot works up to 2 days ahead.
 
-**Each lesson:** Marsha's intro and "think like a nurse" → 3–4 hospital cases (ER triage, doctor orders, coworkers who
+**Each lesson:** Marsha's intro and "think like a nurse" → 3 hospital cases (2 at least) (ER triage, doctor orders, coworkers who
 answer right or wrong, "Your call" pauses where the viewer decides) → NCLEX-style questions with countdowns and
 rationales → recap. Every case passes a strict clinical review or is dropped.
 
