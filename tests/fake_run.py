@@ -25,7 +25,7 @@ def fake_speak(text, voice, speed=1.0, style="say"):
 voices.speak = fake_speak
 voices.mouth_track = lambda a, fps: [0] * (len(a) * fps // SR + 2)
 
-from engine import lesson, story, episode, main
+from engine import lesson, story, episode, main, vertical
 CASE = {"scenes": [
   {"set": "nursing_home_room", "clock": "14:00", "characters": ["priya", "marsha"], "lines": [
     {"who": "narrator", "text": "You walk into Mrs. Alvarez's room at Willow Creek for your 2 PM rounds. Her heel has a red spot that does not fade when you press it.", "moment": "pressure_injury"},
@@ -137,7 +137,7 @@ for website in (False, True):
     ep.render(mp4, wav, seconds=8)
     episode.thumbnail(script, bible, os.path.join(OUT, f"{website}.jpg"))
     if not website:
-        episode.short_window(ep, 0)
+        assert vertical.Vertical(ep, script["youtube"]["short_hook"]).total <= vertical.LIMIT
         main.description(script, main.load_cfg())
     assert os.path.getsize(mp4) > 10000, "video not written"
     print(f"[check] {'website study day' if website else 'public lesson'} OK: {len(script['cases'])} cases, "

@@ -9,7 +9,7 @@ import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np  # noqa: E402
-from engine import episode, gemini, google_io, lesson, main, story, voices  # noqa: E402
+from engine import episode, gemini, google_io, lesson, main, story, vertical, voices  # noqa: E402
 
 JUNK = [None, "", 0, -3, 7.5, True, [], {}, "???", ["x"], {"a": 1}, "beige", "#12", "12 years", [None], [{}], "A" * 900, "<b>5 < 6 & 7</b>", "25:99"]
 
@@ -76,7 +76,9 @@ for seed in range(int(os.environ.get("FUZZ", 120))):
         for b in ep.scenes[:3] + ep.scenes[-1:]:
             ep.frame(b["start"] + .5, b, None)
         episode.thumbnail(script, bible, "/tmp/fuzz.jpg")
-        episode.short_window(ep, 0)
+        v = vertical.Vertical(ep, script["title"])
+        assert v.total <= vertical.LIMIT, "vertical edition too long"
+        v.frame(v.total / 2)
         google_io.safe_meta({"title": (script["youtube"].get("title") or script["title"])[:100], "description": main.description(script, {}), "tags": main.yt_tags(script["youtube"].get("tags", []), [])})
         clean += 1
     except Exception as e:

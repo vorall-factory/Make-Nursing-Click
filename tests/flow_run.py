@@ -80,8 +80,7 @@ class Ep:
 
 lesson.ask = answer
 google_io.Drive, google_io.YouTube, google_io.send_email = Drive, YouTube, lambda to, s, h: MAIL.append((s, h))
-episode.Episode, episode.thumbnail, episode.short = Ep, lambda s, b, p: open(p, "w").close(), lambda *a: open(a[-1], "w").close()
-episode.short_window = lambda ep, i: (0, 100)
+episode.Episode, episode.thumbnail = Ep, lambda s, b, p: open(p, "w").close()
 main.vertical = types.SimpleNamespace(Vertical=lambda ep, hook: types.SimpleNamespace(render=lambda wav, out: open(out, "w").close() or 165.0))
 practice.make_practice = lambda *a: 12
 story.make_plain, story.design_pictures = lambda s, m: None, lambda *a: None

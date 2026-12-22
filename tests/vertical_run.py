@@ -54,6 +54,13 @@ for path in sorted(glob.glob(os.path.join(ROOT, "fixes", "lesson_*.json"))):
         assert head.index(b"moov") < head.index(b"mdat"), "the index must be at the front"
     print(f"[check] {os.path.basename(path)}: {v.total:.0f} s vertical OK")
 
+# OWNER RULE: this is the standard format of every Short and Reel - the size, the safe areas and the length are locked, and no
+# other way to make a Short exists
+assert (vertical.VW, vertical.VH, vertical.STAGE_Y, vertical.LEFT, vertical.RIGHT, vertical.LIMIT) == (1080, 1920, 420, 55, 965, 170.0)
+assert not hasattr(episode, "short") and not hasattr(episode, "short_window"), "the old cropped Short is back"
+code = open(os.path.join(ROOT, "engine", "main.py")).read()
+assert code.count("vertical_cut(ep, script, wav,") == 2 and code.count("post_short(yt, ep, script, wav,") == 2, "every Short goes through the vertical edition"
+
 # captions: 5 hashtags at most, a school among them, the way to YouTube, never too long
 seen = set()
 for n in range(40):

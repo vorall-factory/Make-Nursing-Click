@@ -43,7 +43,9 @@ in `fixes/lesson_N.json` is used when there is one.
 
 ## Files
 - `engine/lesson.py` — classes, cast (nurses + doctors), rules, planner, case writer, clinical reviewer
-- `engine/episode.py` — timeline, cards, quiz countdowns, Your-call pauses, thumbnail, Shorts
+- `engine/episode.py` — timeline, cards, quiz countdowns, Your-call pauses, thumbnail
+- `engine/vertical.py` — the vertical edition (standard format of every Short and Reel)
+- `engine/instagram.py` — posts the Reels, captions and hashtags; workflow `instagram.yml`, secret `META_MNC_TOKEN`
 - `engine/clinical.py` — clinical pictures; `engine/puppet.py` — characters (Nurse Marsha); `engine/sets.py` — locations
 - `engine/res.py` — the resolution: 1440p output, design units, the never-stretch headroom
 - `engine/main.py` — the run: slot, write, review, render, upload, playlists, Short, email; `--website` study day

@@ -11,6 +11,10 @@ changes, change the code named beside it and this page together. Do not copy rul
 
 ## Schedule (locked in `main.py`)
 - 3 lessons a day, 7 days a week: 5 AM, 12 PM and 7 PM New York. 15-20 minutes each. Each has a Short 2 hours later.
+- **The vertical edition is the standard for every Short and Instagram Reel (Dec 22, 2026):** a true 1080x1920 video of at
+  most 2:50 - title on top, two people at a time, big word-by-word captions above the app's buttons, "Your call", one exam
+  question with countdown, answer and why, then "Watch the full lesson, free on YouTube". Never a crop of the wide video.
+  The tests fail if this changes.
 - Works up to 2 days ahead. Topics follow the program list in `curriculum.py`; none repeats until all are taught.
 - One members' study day a day: unlisted, about 12 minutes, no Short, with a practice PDF.
 - Comments: Monday, Wednesday, Friday, up to 15 replies. Personal health questions go to the owner, never answered.

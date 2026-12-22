@@ -357,29 +357,28 @@ def run_website(args, cfg: dict, model: str, drive, folder, read, write, local: 
         shutil.rmtree(work, ignore_errors=True)
 
 
-def vertical_cut(ep, script: dict, mp4: str, out: str) -> tuple[float, bool]:
-    """The vertical edition (engine/vertical.py). (seconds, True) - or the old crop of the wide video if it can't be made."""
+def vertical_cut(ep, script: dict, wav: str, out: str) -> float:
+    """OWNER RULE (Dec 22, 2026): engine/vertical.py is THE format of every Short and Reel - there is no other one. If it can't be
+    made it is tried once more; after that there is no Short that day and the email says so. Returns its seconds."""
     hook = script.get("youtube", {}).get("short_hook") or script["title"]
     try:
-        return vertical.Vertical(ep, hook).render(os.path.join(os.path.dirname(mp4), "ep.wav"), out), True
+        return vertical.Vertical(ep, hook).render(wav, out)
     except Exception as e:
-        print(f"[vertical] could not be made ({e}) - using a crop of the wide video")
-        s0, sl = episode.short_window(ep, 0)
-        episode.short(mp4, s0, sl, hook, out)
-        return sl, False
+        print(f"[vertical] stopped ({e}) - trying again")
+        return vertical.Vertical(ep, script["title"]).render(wav, out)
 
 
-def post_short(yt, ep, script: dict, mp4: str, vid: str, slot: dt.datetime, tags: list, work: str, shelf=None):
+def post_short(yt, ep, script: dict, wav: str, vid: str, slot: dt.datetime, tags: list, work: str, shelf=None):
     """Make, upload and schedule the lesson's vertical Short 2 hours after it; the same video waits for Instagram
     (shelf = (drive, folder)). Returns (video id, seconds, publish time)."""
     sm = os.path.join(work, "short.mp4")
-    sl, tall = vertical_cut(ep, script, mp4, sm)
+    sl = vertical_cut(ep, script, wav, sm)
     hook = script.get("youtube", {}).get("short_hook") or script["title"]
     spub = (slot + dt.timedelta(hours=SHORT_DELAY_H)).astimezone(dt.timezone.utc)
     meta = {"title": f"{hook} #nursingschool #shorts"[:100],
             "description": f"▶️ Full lesson: https://youtu.be/{vid}\n\n{AI_NOTE}\n{NCLEX_NOTE}\n\n#shorts #MakeNursingClick #NursingSchool",
             "tags": tags}
-    if tall and shelf:
+    if shelf:
         try:                                     # Instagram never stops the YouTube side
             instagram.queue(*shelf, script, int(script["n"]), sm, slot)
         except Exception as e:
@@ -483,7 +482,7 @@ def remake(args, cfg: dict, model: str, drive, folder, read, write, write_state,
             entry["playlists_ok"] = True
 
         def short():
-            entry["short_id"], _, _ = post_short(yt, ep, script, mp4, vid, slot, tags, work, (drive, folder))
+            entry["short_id"], _, _ = post_short(yt, ep, script, wav, vid, slot, tags, work, (drive, folder))
             if old_short:
                 entry["replaced"].append(old_short)
                 yt.retire(old_short)
@@ -630,7 +629,7 @@ def run(args) -> int:
             for src, name in ((mp4, f"lesson_{n}.mp4"), (jpg, f"thumbnail_{n}.jpg")):
                 shutil.copy(src, os.path.join(local, name))
             if not args.seconds:
-                vertical_cut(ep, script, mp4, os.path.join(local, f"short_{n}.mp4"))
+                vertical_cut(ep, script, wav, os.path.join(local, f"short_{n}.mp4"))
                 open(os.path.join(local, f"instagram_{n}.txt"), "w").write(instagram.caption(script, n))
             json.dump(script, open(os.path.join(local, f"script_{n}.json"), "w"), indent=1, ensure_ascii=False)
             print(f"[engine] dry run done: out/lesson_{n}.mp4 ({ep.total / 60:.1f} min)")
@@ -676,7 +675,7 @@ def run(args) -> int:
         file_in_playlists(yt, state, report)
         write_state(state)
         try:
-            sid, sl, spub = post_short(yt, ep, script, mp4, vid, slot, meta["tags"], work, (drive, folder))
+            sid, sl, spub = post_short(yt, ep, script, wav, vid, slot, meta["tags"], work, (drive, folder))
             state["history"][-1]["short_id"] = sid
             write_state(state)
             report.append(f"<p>📱 Short ({sl:.0f} s) scheduled for {spub.astimezone(tz):%a %I:%M %p}.</p>")
