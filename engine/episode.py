@@ -74,6 +74,14 @@ def wrap(text, f, maxw, draw):
 
 # ------------------------------------------------------------------ bubbles & cards
 @lru_cache(maxsize=256)
+def _tag(name: str) -> str:
+    """Name on a speech bubble: "Nurse Marsha" -> "Marsha", doctors keep their title ("Dr. Reyes")."""
+    if name.lower().startswith("dr"):
+        return name
+    parts = [w for w in name.split() if w.lower() not in ("nurse", "mr.", "mrs.", "ms.")]
+    return (parts or name.split())[0]
+
+
 def bubble(text: str, shown: int, style: str, name: str, color: str, tail_dx: int, tail_up: bool):
     """Speech bubble image (RGBA) with only the first `shown` words visible. Returns (array, tail tip)."""
     words = text.split()
@@ -563,9 +571,11 @@ class Episode:
         spec.setdefault("id", set_id)
         return sets.render(spec, self.hospital)
 
-    def _positions(self, chars, kind):
+    def _positions(self, chars, kind, block_kind=""):
         n = len(chars)
         xs = {1: [0.5], 2: [0.33, 0.67], 3: [0.22, 0.5, 0.78], 4: [0.16, 0.39, 0.61, 0.84]}.get(n, [])
+        if block_kind in ("teach", "examtalk") and n == 1:
+            xs = [0.76]                               # Marsha stands to the right of the title card, never under it
         feet = 1060 if kind != "car" else 1240
         return {c: (int(W * x), feet) for c, x in zip(chars, xs)}
 
@@ -658,7 +668,7 @@ class Episode:
             paste(f, img, 1610 - an["feet"][0], 1100 - an["feet"][1])
         if cd_start <= t < reveal:
             c = subtitle("Pause the video if you need more time", 99, 760)
-            paste(f, c, 1080, 70)
+            paste(f, c, (W - c.shape[1]) / 2, H - c.shape[0] - 40)     # bottom, clear of the countdown ring
         if ln and t >= reveal and t <= ln["end"] + 0.6:     # the 'why' as subtitles
             self._subtitle(f, ln, t, y=H - 230, width=1240, x=60)
         return f
@@ -691,7 +701,7 @@ class Episode:
         cam_target = None
         live = bool(b.get("live")) and b["set"] in self.sets
         if live:
-            pos = self._positions(b["chars"], self.sets[b["set"]]["spec"].get("kind"))
+            pos = self._positions(b["chars"], self.sets[b["set"]]["spec"].get("kind"), b["kind"])
             state = (ln or {}).get("state") or {c: ("neutral", "stand") for c in b["chars"]}
             for idx, c in enumerate(b["chars"]):
                 if c not in self.chars or c not in pos:
@@ -760,7 +770,7 @@ class Episode:
             paste(f, c, 80, (H - c.shape[0]) / 2 - 40 + max(0, 1 - lt / 0.5) * 60)
         if "card" in b and kind not in ("scene", "bumper"):
             title, sub = b["card"]
-            show = kind in ("casecard", "end") or lt < {"teach": 3.2, "examtalk": 2.4}.get(kind, 2.0)
+            show = kind in ("casecard", "end") or lt < {"teach": 2.55, "examtalk": 2.4}.get(kind, 2.0)   # title clears before the first word
             if show:
                 if kind == "casecard":
                     sub = " · ".join(x for x in (b.get("sub"), sub) if x)
@@ -793,12 +803,12 @@ class Episode:
                     self._subtitle(f, ln, t)
             elif live:
                 c = self.chars[ln["who"]]
-                pos = self._positions(b["chars"], self.sets[b["set"]]["spec"].get("kind"))
+                pos = self._positions(b["chars"], self.sets[b["set"]]["spec"].get("kind"), b["kind"])
                 x, feet = pos.get(ln["who"], (W // 2, 1060))
                 head_top = feet - CHAR_H * 0.98
                 mx = M[0, 0] * x + M[0, 2]
                 my = M[1, 1] * (head_top + CHAR_H * 0.05) + M[1, 2]
-                img, tip = bubble(text, shown, ln.get("style", "say"), c["name"].split()[0], c.get("color", "#b3202b"),
+                img, tip = bubble(text, shown, ln.get("style", "say"), _tag(c["name"]), c.get("color", "#b3202b"),
                                   0, False)
                 bx = min(max(mx - tip[0], 20), W - img.shape[1] - 20)
                 by = max(my - tip[1] - 30, 70)

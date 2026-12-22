@@ -366,6 +366,14 @@ def _clean_line(ln: dict, ids: set) -> dict | None:
     return out
 
 
+def _answer_index(a) -> int | None:
+    """An answer key as 0-3, whether the writer gave 1, "1", "B" or "B)"."""
+    t = str(a).strip().upper().rstrip(").:")
+    if t.isdigit() and 0 <= int(t) <= 3:
+        return int(t)
+    return "ABCD".index(t) if len(t) == 1 and t in "ABCD" else None
+
+
 def _clean_case(out: dict, case: dict) -> dict:
     ids = {c["id"] for c in CAST}
     set_ids = {s["id"] for s in _all_sets()}
@@ -386,8 +394,7 @@ def _clean_case(out: dict, case: dict) -> dict:
     for q in out.get("questions", []) if isinstance(out.get("questions"), list) else []:
         if not isinstance(q, dict) or not isinstance(q.get("options"), list) or len(q["options"]) != 4:
             continue
-        ans = sorted({int(a) for a in (q.get("answer") if isinstance(q.get("answer"), list) else [q.get("answer")])
-                      if str(a).strip().lstrip("-").isdigit() and 0 <= int(a) <= 3})
+        ans = sorted({_answer_index(a) for a in (q.get("answer") if isinstance(q.get("answer"), list) else [q.get("answer")])} - {None})
         if not ans or not str(q.get("stem", "")).strip():
             continue
         qs.append({"type": "sata" if len(ans) > 1 or q.get("type") == "sata" else "single", "stem": str(q["stem"]).strip(),

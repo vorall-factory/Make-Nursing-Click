@@ -591,7 +591,12 @@ def _closeup(kind, t, text, r=250):
             ctx.arc(c - 165, y, 16, 0, 6.3); paint(ctx, hx(col))
             _text(ctx, lab, c - 135, y + 11, 28, INK, center=False)
     elif kind == "stages":                              # textbook skin-layer diagram, the stage named in the line lit up
-        st = _num(text, r"stage\s*(1|2|3|4|one|two|three|four)", "2")
+        st = _num(text, r"stage\s*(1|2|3|4|one|two|three|four)", "")
+        if not st:                                      # no stage said: read the textbook signs in the line
+            low = text.lower()
+            st = ("4" if re.search(r"bone|tendon|muscle", low) else "3" if re.search(r"fat|tunnel|deep crater", low)
+                  else "2" if re.search(r"blister|shallow|open|partial", low)
+                  else "1" if re.search(r"non-?blanch|doesn.?t fade|does not fade|red spot|redness", low) else "2")
         st = {"one": "1", "two": "2", "three": "3", "four": "4"}.get(st, st)
         for i in range(4):
             x0 = c - 220 + i * 112
