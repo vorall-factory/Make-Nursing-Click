@@ -33,7 +33,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
-        run: pip install -q requests PyYAML google-api-python-client google-auth
+        run: pip install -q -c constraints.txt requests PyYAML google-api-python-client google-auth || pip install -q requests PyYAML google-api-python-client google-auth
       - name: Answer comments
         run: |
           ARGS=""

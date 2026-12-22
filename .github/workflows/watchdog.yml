@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install -q pyyaml requests google-api-python-client google-auth
+      - run: pip install -q -c constraints.txt pyyaml requests google-api-python-client google-auth || pip install -q pyyaml requests google-api-python-client google-auth
       - name: Check every channel
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -6,7 +6,7 @@ name: Test after every change
 on:
   push:
     branches: [main]
-    paths: ["engine/**", "tests/**", "config.yaml", "requirements.txt", ".github/workflows/**"]
+    paths: ["engine/**", "tests/**", "config.yaml", "requirements.txt", "constraints.txt", ".github/workflows/**"]
   workflow_dispatch:
 
 concurrency:
@@ -36,8 +36,8 @@ jobs:
       - name: Install
         run: |
           sudo apt-get -o Acquire::Retries=5 update -qq && sudo apt-get -o Acquire::Retries=5 install -y -qq espeak-ng ffmpeg libcairo2 fonts-inter > /dev/null
-          pip install -q "torch<2.10" --index-url https://download.pytorch.org/whl/cpu
-          pip install -q -r requirements.txt
+          pip install -q "torch==2.9.1" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements.txt -c constraints.txt || pip install -q -r requirements.txt
           pip uninstall -y -q spacy-curated-transformers curated-transformers curated-tokenizers || true
       - name: Voices (all of them, kept in the cache)
         run: |
