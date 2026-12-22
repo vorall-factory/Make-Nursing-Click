@@ -146,7 +146,7 @@ def run(yt, cfg: dict, cs: dict, ctx: dict, preview: bool = False) -> dict:
             break
         batch = todo[i:i + 10]
         listing = "\n".join(f'- id={c["id"]} | video="{titles.get(c["video"], "")}" | comment="{c["text"]}"' for c in batch)
-        out = ask(PROMPT.format(recent=recent, comments=listing, **ctx), cfg.get("gemini_model", "gemini-flash-latest"))
+        out = ask(PROMPT.format(recent=recent, comments=listing, **ctx), cfg.get("gemini_model", "gemini-flash-latest"), light=True)
         if not out:
             print("[comments] Gemini unavailable; will try next run")
             break
