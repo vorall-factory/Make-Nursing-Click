@@ -371,10 +371,17 @@ def post_short(yt, ep, script: dict, mp4: str, vid: str, slot: dt.datetime, tags
     return sid, sl, spub
 
 
+def extra_time(cfg: dict, now: dt.datetime) -> dt.datetime:
+    """The next 9:30 AM (New York) that is at least 4 hours away: between the 5 AM and the noon lesson."""
+    t = (now + dt.timedelta(hours=4)).astimezone(ZoneInfo(cfg["schedule"]["timezone"]))
+    at = t.replace(hour=9, minute=30, second=0, microsecond=0)
+    return at if at >= t else at + dt.timedelta(days=1)
+
+
 def remake(args, cfg: dict, model: str, drive, folder, read, write, write_state, local: str) -> int:
     """Make a video again from its saved script with today's code, then swap it in: the new one takes the same slot and
     playlists, and the old one is set to private (never deleted). A corrected script in fixes/ is used when there is one.
-    A lesson that is already public, or about to be, is left alone."""
+    A lesson that is already public, or about to be, is left alone. One that missed its time gets a new time (extra_time)."""
     web, n = args.website, args.remake
     kind, key = ("website", "day") if web else ("lesson", "n")
     name = "website_state.json" if web else "state.json"
@@ -390,9 +397,19 @@ def remake(args, cfg: dict, model: str, drive, folder, read, write, write_state,
     slot = dt.datetime.fromisoformat(entry["publish_at"]) if entry.get("publish_at") else None
     yt = None if args.dry_run else google_io.YouTube(YT_SECRET)
 
+    # a lesson whose air time passed but that nobody can find on the channel (private or unlisted): it airs at a time of its own
+    missed = bool(yt and not web and slot < dt.datetime.now(dt.timezone.utc)
+                  and yt.status(entry["video_id"]).get("privacyStatus") in ("private", "unlisted"))
+    if missed:
+        slot = extra_time(cfg, dt.datetime.now(dt.timezone.utc))
+        print(f"[remake] {kind} {n} never went public - the new one airs {slot:%a %b %d %I:%M %p}")
+
     def can_swap(minutes: int) -> bool:
         if web:
             return True
+        if missed:
+            return (slot - dt.datetime.now(dt.timezone.utc) > dt.timedelta(minutes=minutes)
+                    and yt.status(entry["video_id"]).get("privacyStatus") != "public")
         left = slot - dt.datetime.now(dt.timezone.utc)
         return left > dt.timedelta(minutes=minutes) and yt.status(entry["video_id"]).get("privacyStatus") == "private"
 
@@ -433,6 +450,8 @@ def remake(args, cfg: dict, model: str, drive, folder, read, write, write_state,
             vid = yt.upload(mp4, {"title": title, "description": description(script, cfg), "tags": tags},
                             slot.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), category_id="27")
         entry.update(video_id=vid, title=title, replaced=entry.get("replaced", []) + [old])
+        if missed:
+            entry["publish_at"] = slot.isoformat()
         if web:
             entry["minutes"] = round(ep.total / 60, 1)
         write_state_now = (lambda: write(name, state)) if web else (lambda: write_state(state))

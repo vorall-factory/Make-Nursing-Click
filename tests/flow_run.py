@@ -157,6 +157,14 @@ try:
 except SystemExit as e:
     assert "left as it is" in str(e)
 
+v1 = state()["history"][0]["video_id"]               # a lesson that missed its time (someone made it unlisted) airs at 9:30 AM instead
+VIDEOS[v1]["privacyStatus"] = "unlisted"
+NOW[0] = max(NOW[0], dt.datetime.fromisoformat(state()["history"][0]["publish_at"]) + dt.timedelta(minutes=30))
+assert go(remake=1) == 0
+r1 = state()["history"][0]
+assert r1["video_id"] != v1 and VIDEOS[v1]["privacyStatus"] == "private" and r1["slot"] != r1["publish_at"][:16] and "T09:30" in r1["publish_at"]
+assert dt.datetime.fromisoformat(VIDEOS[r1["video_id"]]["publishAt"].replace("Z", "+00:00")) == dt.datetime.fromisoformat(r1["publish_at"])
+
 # 6. website: one a day, unlisted, waits for the review only in the night run
 LITE_ONLY[0], NOW[0] = True, dt.datetime(2026, 12, 23, 3, 30, tzinfo=NY)
 assert go(website=True) == 0 and "website_state.json" not in FILES

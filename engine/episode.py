@@ -476,7 +476,7 @@ class Episode:
                 if any(len(p) > 2 and re.search(rf"\b{re.escape(p)}\b", text) for p in parts):
                     chars.append(c["id"])
             chars = chars[:3]
-        if not sid:                           # a place named in the narration
+        if not sid and block.get("kind") != "scene":   # a place named in the narration (a case stays in its own room)
             best, score = None, 0
             for st in self.sets.values():
                 name = (st.get("name", "") + " " + st["id"].replace("_", " ")).lower()

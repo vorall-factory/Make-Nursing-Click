@@ -1,0 +1,1453 @@
+{
+ "n": 1,
+ "title": "Master the Nursing Process: How ADPIE Saves Lives on Shift",
+ "topic": "the nursing process (ADPIE)",
+ "classes": [
+  "fundamentals",
+  "medsurg",
+  "community"
+ ],
+ "think_like_a_nurse": "Always assess before you act, and never call an intervention finished until you evaluate how the patient responded.",
+ "intro": [
+  {
+   "who": "marsha",
+   "text": "Have you ever walked onto a busy floor, heard three call lights going off, and felt completely frozen?",
+   "expr": "worried",
+   "pose": "stand",
+   "style": "say",
+   "moment": "hallway"
+  },
+  {
+   "who": "marsha",
+   "text": "Every single nurse has felt that panic. Welcome to Make Nursing Click! I am Nurse Marsha, and I am right here by your side.",
+   "expr": "happy",
+   "pose": "wave",
+   "style": "say",
+   "moment": "assignment_board"
+  },
+  {
+   "who": "marsha",
+   "text": "Today we open up the most important tool you will ever use: the five steps of the nursing process, called ADPIE.",
+   "expr": "happy",
+   "pose": "clipboard",
+   "style": "say",
+   "moment": "charting"
+  },
+  {
+   "who": "marsha",
+   "text": "A is for Assessment. D is for Diagnosis. P is for Planning. I is for Implementation. And E is for Evaluation.",
+   "expr": "neutral",
+   "pose": "point",
+   "style": "say",
+   "moment": "custom",
+   "picture": "An illustrated graphic displaying the letters A-D-P-I-E representing Assessment, Diagnosis, Planning, Implementation, and Evaluation."
+  },
+  {
+   "who": "marsha",
+   "text": "On a busy floor, it is so tempting to jump straight into action and start passing medicine.",
+   "expr": "worried",
+   "pose": "stand",
+   "style": "say",
+   "moment": "meds"
+  },
+  {
+   "who": "marsha",
+   "text": "Following ADPIE keeps you grounded. It stops you from giving the wrong treatment to a patient whose condition is quietly changing.",
+   "expr": "neutral",
+   "pose": "crossed",
+   "style": "say",
+   "moment": "patient_bed"
+  },
+  {
+   "who": "marsha",
+   "text": "This is how you learn to think like a nurse: always assess before you act, every single time.",
+   "expr": "neutral",
+   "pose": "point",
+   "style": "say",
+   "moment": "bp_cuff"
+  },
+  {
+   "who": "marsha",
+   "text": "And remember, never say your nursing care is finished until you go back and check how the patient really did.",
+   "expr": "happy",
+   "pose": "stand",
+   "style": "say",
+   "moment": "therapeutic_talk"
+  },
+  {
+   "who": "marsha",
+   "text": "Right now in Room 304, our post-op patient Mr. Diaz is crying out. His belly pain is suddenly ten times worse.",
+   "expr": "worried",
+   "pose": "hip",
+   "style": "say",
+   "moment": "patient_bed"
+  },
+  {
+   "who": "marsha",
+   "text": "A new nurse wants to push his pain medicine right away. But your nurse gut tells you to stop and look first.",
+   "expr": "neutral",
+   "pose": "clipboard",
+   "style": "say",
+   "moment": "meds"
+  },
+  {
+   "who": "marsha",
+   "text": "Come on in with me, trust your training, and let us make the nursing process click together!",
+   "expr": "happy",
+   "pose": "hands_up",
+   "style": "say",
+   "moment": "hallway"
+  }
+ ],
+ "cases": [
+  {
+   "title": "Don't Skip to the Pill: Assess Before You Act",
+   "class": "fundamentals",
+   "nurse": "jordan",
+   "patient_char": {
+    "id": "patient1",
+    "name": "Mr. Walter Diaz",
+    "role": "patient, 62, Day one after gallbladder surgery, now grimacing and clutching his stomach.",
+    "voice": "am_fenrir",
+    "speed": 1.0,
+    "color": "#7d8a99",
+    "spec": {
+     "name": "Patient",
+     "build": "male",
+     "skin": "#c68642",
+     "hair": "buzz",
+     "hair_color": "#1d120c",
+     "outfit": "gown",
+     "top": "#a9c8e4",
+     "bottom": "#6f8597",
+     "shoes": "#f2d35a",
+     "shoe_kind": "socks",
+     "extras": []
+    },
+    "guest": true
+   },
+   "scenes": [
+    {
+     "set": "patient_room",
+     "clock": "08:15",
+     "card": "",
+     "characters": [
+      "marsha",
+      "jordan",
+      "priya"
+     ],
+     "lines": [
+      {
+       "who": "marsha",
+       "text": "You walk onto Three West beside Jordan and Priya. Outside Room 304, a call light flashes red.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient1",
+       "text": "Ugh... please! Help me in here! It hurts so bad!",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "That is Mr. Walter Diaz. He had his gallbladder taken out yesterday. Dr. Reyes ordered IV morphine as needed for pain. I drew it up so he does not suffer.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "priya",
+       "text": "Let us check on him together first.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient1",
+       "text": "Nurse... it feels like someone poured fire inside my stomach. It is ten times worse than an hour ago!",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Hang in there, Mr. Diaz. I have your pain medicine ready. I will clean your IV port and give it right now.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "You see Jordan reaching for the IV port. But sudden, sharp pain after surgery is an unexpected change.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "Your call: do you push the pain medicine right now, or what must you do first?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "priya",
+       "text": "Jordan, pause. The first step of the nursing process is Assessment. His pain suddenly shot up, so we need to find out why before we give anything.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "You are right. Assessment comes before implementation. If he is bleeding inside, morphine could drop his blood pressure even more.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "priya",
+       "text": "Exactly. Set the syringe down. Let us inspect his belly and get fresh vital signs.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Jordan wanted to relieve Mr. Diaz's pain quickly, but jumping straight to giving a medication skips assessment.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "New, sudden, worse pain after surgery can mean serious trouble. So you check the patient first, then you treat.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "On an exam, this priority moment looks like this.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      }
+     ]
+    },
+    {
+     "set": "patient_room",
+     "clock": "08:20",
+     "card": "",
+     "characters": [
+      "patient1",
+      "jordan",
+      "priya"
+     ],
+     "lines": [
+      {
+       "who": "patient1",
+       "text": "Please be gentle... even my bedsheet touching my skin makes me want to cry.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "I will be very gentle, Mr. Diaz. I am going to inspect your stomach and listen with my stethoscope.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "Jordan lifts the hospital gown. The surgical dressing over the right upper belly is dry, but the abdomen looks tight and swollen.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "His abdomen is rigid, hard as a wooden board. And I do not hear any bowel sounds.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "priya",
+       "text": "Look at the vital sign monitor on the wall.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient1",
+       "text": "I feel so dizzy... and my heart feels like it is running a race.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "His blood pressure is eighty-eight over fifty-two. His heart rate is one hundred twenty-six beats a minute.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "priya",
+       "text": "A hard belly with low blood pressure can mean bleeding inside, or an infected belly lining called peritonitis. Morphine right now could make his blood pressure fall even lower.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "He is in danger of shock. What should our immediate priority be?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "Your call: what is the nurse's priority action right now?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "priya",
+       "text": "Keep him NPO, which means nothing by mouth. Stay at his bedside, and call Dr. Reyes right now with an SBAR report.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "Right away, Jordan picks up the unit phone and calls the doctor.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "dr_reyes",
+       "text": "Dr. Reyes here. What is going on with Mr. Diaz?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Dr. Reyes, this is Jordan. Mr. Diaz is one day out from gallbladder surgery. He has sudden, severe pain and a belly hard as a board. His heart rate is one hundred twenty-six, and his blood pressure is eighty-eight over fifty-two. I am worried he is in shock. I held his morphine. Can you come now?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "dr_reyes",
+       "text": "Good work, Jordan. Thank you for assessing before giving that dose. Keep him NPO, start a normal saline bolus, five hundred milliliters, and I will be at his bedside in two minutes.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Reading that back: keep him NPO, and give a five hundred milliliter normal saline bolus now.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient1",
+       "text": "Thank you, nurses... thank you for listening to my body.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Jordan knew that a rock-hard belly, a fast pulse, and falling blood pressure meant a surgical emergency.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Holding the morphine, giving nothing by mouth, and calling the doctor with a clear report got him help fast.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Here is how the NCLEX tests your priority action for this finding.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      }
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "after_scene": 0,
+     "type": "single",
+     "stem": "You are caring for a client one day post-op from gallbladder surgery who reports sudden, severe worsening abdominal pain. A PRN intravenous opioid is available. Which action should the nurse take first?",
+     "options": [
+      "Administer the prescribed intravenous opioid medication",
+      "Perform a focused abdominal assessment and check vital signs",
+      "Help the client ambulate in the hallway to relieve gas pain",
+      "Document the client's pain score and re-evaluate in one hour"
+     ],
+     "answer": [
+      1
+     ],
+     "rationale": "Sudden, severe pain after surgery is a change, so the nurse assesses first. It could mean bleeding or peritonitis, an infection of the belly lining. Giving the opioid first treats the pain before anyone knows the cause, and it can lower the blood pressure. Walking the client or waiting an hour delays care. When a question gives you a new change with no assessment data, look for the answer that assesses."
+    },
+    {
+     "after_scene": 1,
+     "type": "single",
+     "stem": "You are the nurse assessing a post-cholecystectomy client with sudden severe pain. You note a board-like, rigid abdomen, heart rate of 126 beats/min, and blood pressure of 88/52 mm Hg. Which action is the priority?",
+     "options": [
+      "Administer the PRN intravenous opioid to control extreme pain",
+      "Notify the healthcare provider immediately using SBAR communication",
+      "Encourage the client to drink water to treat dehydration",
+      "Apply a warm heating pad to the client's abdomen to reduce guarding"
+     ],
+     "answer": [
+      1
+     ],
+     "rationale": "A rigid, board-like belly with a fast heart rate and low blood pressure points to peritonitis or bleeding with shock. The assessment is done, so now the nurse gets help right away using SBAR. An opioid can lower the blood pressure more. Fluids by mouth are unsafe because surgery may be needed, and heat is not used on a rigid belly. Once you have clear signs of danger, stop assessing and act."
+    }
+   ]
+  },
+  {
+   "title": "Closing the Loop: Why Evaluation Can't Wait",
+   "class": "fundamentals",
+   "nurse": "mike",
+   "patient_char": {
+    "id": "patient2",
+    "name": "Mrs. Evelyn Vance",
+    "role": "patient, 79, Willow Creek resident with mild dementia receiving oral antibiotics and fluids for a urinary tract infection",
+    "voice": "af_river",
+    "speed": 0.95,
+    "color": "#7d8a99",
+    "spec": {
+     "name": "Patient",
+     "build": "curvy",
+     "skin": "#5c3a1e",
+     "hair": "curly",
+     "hair_color": "#a6a6a6",
+     "outfit": "gown",
+     "top": "#a7c3dc",
+     "bottom": "#9087a6",
+     "shoes": "#f2d35a",
+     "shoe_kind": "socks",
+     "extras": [
+      "glasses"
+     ]
+    },
+    "guest": true
+   },
+   "scenes": [
+    {
+     "set": "nursing_home_room",
+     "clock": "14:45",
+     "card": "",
+     "characters": [
+      "mike",
+      "jordan",
+      "patient2"
+     ],
+     "lines": [
+      {
+       "who": "marsha",
+       "text": "Now you are at Willow Creek Care Center. Mike is a nursing student. He is with his teacher nurse, Jordan, and their resident, Mrs. Evelyn Vance. She is being treated for a urinary tract infection.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "At two o'clock, I gave Mrs. Vance her acetaminophen for a fever of 101.4. That was forty-five minutes ago.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient2",
+       "text": "Nurse? Are the bluebirds still singing outside my window? My forehead feels like a burning stove.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "Jordan, the computer asks for an update on her fever care plan goal. Can I check it off as resolved now?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "What do you think, Mike? You gave the medicine just as it was ordered. Is that enough to mark the goal as met?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "You are standing right beside them at the computer. Your call: can you check off the goal as met right now?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "No. Giving the medicine was the I in ADPIE, implementation. The goal is a lower temperature. I have to take her temperature again to see if it worked.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Exactly right, Mike. Giving the treatment is never the finish line. Let's go check her again.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Mike knew that handing out medicine is just taking action.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "You cannot cross off a nursing goal until you check and prove the patient truly got better.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "On an exam, this foundational concept looks like this.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      }
+     ]
+    },
+    {
+     "set": "nursing_home_room",
+     "clock": "14:50",
+     "card": "",
+     "characters": [
+      "mike",
+      "jordan",
+      "patient2"
+     ],
+     "lines": [
+      {
+       "who": "marsha",
+       "text": "Mike gently slides a forehead thermometer across Mrs. Vance's skin.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "Her temperature is 102.2 degrees Fahrenheit. It went up, not down.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient2",
+       "text": "I feel so cold and shaky, dear. And my back hurts on this side, just under my ribs.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "Her heart rate is 110, her breathing is 24, and her blood pressure dropped to 92 over 56.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Her fever went up, even with the medicine. Mike, would you give her more acetaminophen now, or do something else?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "You see the vital signs and hear the proposal. Your call: what is the priority action?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "Something else. It is too soon for another dose, and that could hurt her liver. She has a known infection, low blood pressure, a fast heart rate, and fast breathing. This looks like urosepsis. That is a urinary infection that has spread through the body.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "I agree. She is getting worse fast. Let's call Dr. Okafor right now using SBAR.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Mrs. Vance showed clear warning signs of sepsis: a rising fever, a fast heart rate, fast breathing, and low blood pressure.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Another dose of acetaminophen would not treat the infection. It would only waste time she does not have.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Here is how the NCLEX tests these warning signs.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      }
+     ]
+    },
+    {
+     "set": "nursing_home_room",
+     "clock": "14:55",
+     "card": "",
+     "characters": [
+      "mike",
+      "jordan"
+     ],
+     "lines": [
+      {
+       "who": "marsha",
+       "text": "Mike dials Dr. Okafor on speakerphone with his preceptor Jordan beside him, ready with his SBAR notes.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "Dr. Okafor, this is Mike, nursing student at Willow Creek calling with my preceptor Jordan about Mrs. Vance. Her fever rose to 102.2 despite acetaminophen, her blood pressure fell to 92 over 56, and she has new flank pain.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "dr_okafor",
+       "text": "Thank you for that clear report, Mike. This sounds like urosepsis. Jordan, call 911 and send her to the emergency room. While you wait, draw two sets of blood cultures, start a five hundred milliliter normal saline bolus, and give ceftriaxone, one gram IV.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Reading back your orders: call 911, draw two sets of blood cultures, start a five hundred milliliter normal saline bolus, and give ceftriaxone, one gram IV. She has no drug allergies.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "The ambulance is on its way. Mike, the IV antibiotic is here. Do I hang it now, or is there something we do before it?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "Orders are in and the clock is ticking. Your call: which action must come first?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "Blood cultures first. If the antibiotic goes in first, it can kill the germs in the sample. Then the lab may not find out which germ is making her sick.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "dr_okafor",
+       "text": "That is right. Draw the cultures quickly, then give the antibiotic right away. Do not let anything delay it.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Draw blood cultures before the antibiotic, so the lab can find the exact germ. But do it fast, because antibiotics in sepsis cannot wait.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "The IV fluid helps bring her blood pressure back up, so blood keeps reaching her brain, heart, and kidneys.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Here is how the right order of steps shows up on test day.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      }
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "after_scene": 0,
+     "type": "single",
+     "stem": "You are the nurse caring for a resident in long-term care who received oral acetaminophen 650 mg for an elevated temperature of 101.4 F (38.6 C). Which nursing action represents the evaluation phase of the nursing process?",
+     "options": [
+      "Documenting the medication administration in the electronic medical record",
+      "Reassessing the resident's temperature 45 to 60 minutes after administration",
+      "Offering the resident a cool washcloth and encouraging fluid intake",
+      "Explaining the purpose and common side effects of acetaminophen to the resident"
+     ],
+     "answer": [
+      1
+     ],
+     "rationale": "Evaluation means checking whether the treatment worked. Rechecking the temperature 45 to 60 minutes after the medicine does that. Charting the dose, offering a cool cloth, and teaching are all part of implementation. Ask yourself: is the nurse doing something, or checking the result?"
+    },
+    {
+     "after_scene": 1,
+     "type": "sata",
+     "stem": "You are the nurse caring for a 79-year-old resident being treated for a urinary tract infection. Which findings should make you worry about sepsis and call the healthcare provider right away? Select all that apply.",
+     "options": [
+      "Blood pressure of 92/56 mm Hg",
+      "Heart rate of 110 beats/min",
+      "Respiratory rate of 24 breaths/min",
+      "Oxygen saturation of 97% on room air"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "rationale": "Low blood pressure, a fast heart rate, and fast breathing in someone with a known infection are warning signs of sepsis. An oxygen saturation of 97% is normal. On select-all questions, judge each option by itself as true or false."
+    },
+    {
+     "after_scene": 2,
+     "type": "single",
+     "stem": "You are the nurse caring for a client with suspected urosepsis. The orders are: two sets of blood cultures, a 500 mL normal saline IV bolus, and a broad-spectrum IV antibiotic. Which action must the nurse complete before hanging the antibiotic?",
+     "options": [
+      "Infuse the entire 500 mL normal saline bolus",
+      "Collect the ordered blood culture specimens",
+      "Obtain a clean-catch urine specimen for cytology",
+      "Administer a prophylactic dose of oral antihistamines"
+     ],
+     "answer": [
+      1
+     ],
+     "rationale": "Blood cultures are drawn before the first antibiotic dose, so the medicine does not kill the germs in the sample. The nurse draws them quickly, because antibiotics in sepsis should not be delayed. The antibiotic does not have to wait for the whole bolus to finish. Urine cytology looks for cancer cells, not infection, and an antihistamine is not needed."
+    }
+   ]
+  }
+ ],
+ "recap": [
+  {
+   "who": "marsha",
+   "text": "That is how you use the nursing process on shift. ADPIE: Assessment, Diagnosis, Planning, Implementation, and Evaluation. On the NCLEX, the second step is called Analysis.",
+   "expr": "happy",
+   "pose": "point",
+   "style": "say",
+   "moment": "charting"
+  },
+  {
+   "who": "marsha",
+   "text": "When a patient changes, check the patient first. Get your vital signs and look for the cause before you treat.",
+   "expr": "neutral",
+   "pose": "clipboard",
+   "style": "say",
+   "moment": "bp_cuff"
+  },
+  {
+   "who": "marsha",
+   "text": "Evaluation closes the loop. That is when you circle back to check if your patient met the expected goal, or if you need a whole new plan.",
+   "expr": "happy",
+   "pose": "stand",
+   "style": "say",
+   "moment": "patient_bed"
+  },
+  {
+   "who": "marsha",
+   "text": "Next time, we do a full head-to-toe assessment, and you will learn to catch the small clues before they become big trouble.",
+   "expr": "neutral",
+   "pose": "hip",
+   "style": "say",
+   "moment": null
+  },
+  {
+   "who": "marsha",
+   "text": "You are doing wonderful, and you truly have got this. Hit subscribe so your next nursing concept clicks just as easily.",
+   "expr": "happy",
+   "pose": "wave",
+   "style": "say",
+   "moment": null
+  },
+  {
+   "who": "marsha",
+   "text": "Be proud of your hard work, stay safe out there, and I will see you on the next shift!",
+   "expr": "happy",
+   "pose": "stand",
+   "style": "say"
+  }
+ ],
+ "youtube": {
+  "title": "ADPIE Nursing Process Explained Simply | NCLEX Priority Guide",
+  "description": "Struggling to connect ADPIE to real-world nursing? In this video, you will learn how to use Assessment, Diagnosis, Planning, Implementation, and Evaluation to make safe clinical decisions on shift.\n\nWe break down realistic hospital and nursing home patient cases so you can clearly see how missing a single assessment step can trigger a cascade of dangerous clinical errors.\n\nYou will also discover how Fundamentals and NCLEX exams test the nursing process through tricky priority questions, and how to instantly recognize whether to assess or take action.",
+  "description_note": "Ensure output maintains 3 paragraphs",
+  "tags": [
+   "nursing process",
+   "adpie",
+   "fundamentals of nursing",
+   "nclex prep",
+   "nclex review",
+   "adpie nursing",
+   "nursing student study tips",
+   "priority nursing questions",
+   "assessment vs implementation",
+   "med surg nursing",
+   "nursing care plan",
+   "next generation nclex",
+   "ngn nclex",
+   "how to study for nursing school"
+  ],
+  "hashtags": [
+   "#NCLEX",
+   "#NursingSchool",
+   "#ADPIE"
+  ],
+  "thumb_text": "THINK LIKE A NURSE",
+  "short_hook": "Never miss an ADPIE priority question"
+ },
+ "review": [
+  {
+   "case": "Don't Skip to the Pill: Assess Before You Act",
+   "cleared": true,
+   "issues": [
+    "corrected Dec 22"
+   ]
+  },
+  {
+   "case": "Closing the Loop: Why Evaluation Can't Wait",
+   "cleared": true,
+   "issues": [
+    "corrected Dec 22"
+   ]
+  }
+ ],
+ "curriculum_topic": "the nursing process (ADPIE)",
+ "format": 3,
+ "client_need": "Management of Care",
+ "story_note": "Jordan stopped to assess Mr. Diaz before giving IV morphine and caught a surgical emergency early, while Mike practiced the evaluation step at Willow Creek and caught Mrs. Vance's sepsis.",
+ "teaser": "Next time, we do a full head-to-toe assessment, and you will learn to catch the small clues before they become big trouble.",
+ "guests": [
+  {
+   "id": "patient1",
+   "name": "Mr. Walter Diaz",
+   "role": "patient, 62, Day one after gallbladder surgery, now grimacing and clutching his stomach.",
+   "voice": "am_fenrir",
+   "speed": 1.0,
+   "color": "#7d8a99",
+   "spec": {
+    "name": "Patient",
+    "build": "male",
+    "skin": "#c68642",
+    "hair": "buzz",
+    "hair_color": "#1d120c",
+    "outfit": "gown",
+    "top": "#a9c8e4",
+    "bottom": "#6f8597",
+    "shoes": "#f2d35a",
+    "shoe_kind": "socks",
+    "extras": []
+   },
+   "guest": true
+  },
+  {
+   "id": "patient2",
+   "name": "Mrs. Evelyn Vance",
+   "role": "patient, 79, Willow Creek resident with mild dementia receiving oral antibiotics and fluids for a urinary tract infection",
+   "voice": "af_river",
+   "speed": 0.95,
+   "color": "#7d8a99",
+   "spec": {
+    "name": "Patient",
+    "build": "curvy",
+    "skin": "#5c3a1e",
+    "hair": "curly",
+    "hair_color": "#a6a6a6",
+    "outfit": "gown",
+    "top": "#a7c3dc",
+    "bottom": "#9087a6",
+    "shoes": "#f2d35a",
+    "shoe_kind": "socks",
+    "extras": [
+     "glasses"
+    ]
+   },
+   "guest": true
+  }
+ ],
+ "website": false,
+ "course": "fundamentals",
+ "scenes": [
+  {
+   "set": "patient_room",
+   "clock": "08:15",
+   "card": "",
+   "characters": [
+    "marsha",
+    "jordan",
+    "priya"
+   ],
+   "lines": [
+    {
+     "who": "marsha",
+     "text": "You walk onto Three West beside Jordan and Priya. Outside Room 304, a call light flashes red.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient1",
+     "text": "Ugh... please! Help me in here! It hurts so bad!",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "That is Mr. Walter Diaz. He had his gallbladder taken out yesterday. Dr. Reyes ordered IV morphine as needed for pain. I drew it up so he does not suffer.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "priya",
+     "text": "Let us check on him together first.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient1",
+     "text": "Nurse... it feels like someone poured fire inside my stomach. It is ten times worse than an hour ago!",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Hang in there, Mr. Diaz. I have your pain medicine ready. I will clean your IV port and give it right now.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "You see Jordan reaching for the IV port. But sudden, sharp pain after surgery is an unexpected change.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "Your call: do you push the pain medicine right now, or what must you do first?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "priya",
+     "text": "Jordan, pause. The first step of the nursing process is Assessment. His pain suddenly shot up, so we need to find out why before we give anything.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "You are right. Assessment comes before implementation. If he is bleeding inside, morphine could drop his blood pressure even more.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "priya",
+     "text": "Exactly. Set the syringe down. Let us inspect his belly and get fresh vital signs.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Jordan wanted to relieve Mr. Diaz's pain quickly, but jumping straight to giving a medication skips assessment.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "New, sudden, worse pain after surgery can mean serious trouble. So you check the patient first, then you treat.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "On an exam, this priority moment looks like this.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    }
+   ]
+  },
+  {
+   "set": "patient_room",
+   "clock": "08:20",
+   "card": "",
+   "characters": [
+    "patient1",
+    "jordan",
+    "priya"
+   ],
+   "lines": [
+    {
+     "who": "patient1",
+     "text": "Please be gentle... even my bedsheet touching my skin makes me want to cry.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "I will be very gentle, Mr. Diaz. I am going to inspect your stomach and listen with my stethoscope.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "Jordan lifts the hospital gown. The surgical dressing over the right upper belly is dry, but the abdomen looks tight and swollen.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "His abdomen is rigid, hard as a wooden board. And I do not hear any bowel sounds.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "priya",
+     "text": "Look at the vital sign monitor on the wall.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient1",
+     "text": "I feel so dizzy... and my heart feels like it is running a race.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "His blood pressure is eighty-eight over fifty-two. His heart rate is one hundred twenty-six beats a minute.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "priya",
+     "text": "A hard belly with low blood pressure can mean bleeding inside, or an infected belly lining called peritonitis. Morphine right now could make his blood pressure fall even lower.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "He is in danger of shock. What should our immediate priority be?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "Your call: what is the nurse's priority action right now?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "priya",
+     "text": "Keep him NPO, which means nothing by mouth. Stay at his bedside, and call Dr. Reyes right now with an SBAR report.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "Right away, Jordan picks up the unit phone and calls the doctor.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "dr_reyes",
+     "text": "Dr. Reyes here. What is going on with Mr. Diaz?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Dr. Reyes, this is Jordan. Mr. Diaz is one day out from gallbladder surgery. He has sudden, severe pain and a belly hard as a board. His heart rate is one hundred twenty-six, and his blood pressure is eighty-eight over fifty-two. I am worried he is in shock. I held his morphine. Can you come now?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "dr_reyes",
+     "text": "Good work, Jordan. Thank you for assessing before giving that dose. Keep him NPO, start a normal saline bolus, five hundred milliliters, and I will be at his bedside in two minutes.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Reading that back: keep him NPO, and give a five hundred milliliter normal saline bolus now.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient1",
+     "text": "Thank you, nurses... thank you for listening to my body.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Jordan knew that a rock-hard belly, a fast pulse, and falling blood pressure meant a surgical emergency.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Holding the morphine, giving nothing by mouth, and calling the doctor with a clear report got him help fast.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Here is how the NCLEX tests your priority action for this finding.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    }
+   ]
+  },
+  {
+   "set": "nursing_home_room",
+   "clock": "14:45",
+   "card": "",
+   "characters": [
+    "mike",
+    "jordan",
+    "patient2"
+   ],
+   "lines": [
+    {
+     "who": "marsha",
+     "text": "Now you are at Willow Creek Care Center. Mike is a nursing student. He is with his teacher nurse, Jordan, and their resident, Mrs. Evelyn Vance. She is being treated for a urinary tract infection.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "At two o'clock, I gave Mrs. Vance her acetaminophen for a fever of 101.4. That was forty-five minutes ago.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient2",
+     "text": "Nurse? Are the bluebirds still singing outside my window? My forehead feels like a burning stove.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "Jordan, the computer asks for an update on her fever care plan goal. Can I check it off as resolved now?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "What do you think, Mike? You gave the medicine just as it was ordered. Is that enough to mark the goal as met?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "You are standing right beside them at the computer. Your call: can you check off the goal as met right now?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "No. Giving the medicine was the I in ADPIE, implementation. The goal is a lower temperature. I have to take her temperature again to see if it worked.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Exactly right, Mike. Giving the treatment is never the finish line. Let's go check her again.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Mike knew that handing out medicine is just taking action.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "You cannot cross off a nursing goal until you check and prove the patient truly got better.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "On an exam, this foundational concept looks like this.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    }
+   ]
+  },
+  {
+   "set": "nursing_home_room",
+   "clock": "14:50",
+   "card": "",
+   "characters": [
+    "mike",
+    "jordan",
+    "patient2"
+   ],
+   "lines": [
+    {
+     "who": "marsha",
+     "text": "Mike gently slides a forehead thermometer across Mrs. Vance's skin.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "Her temperature is 102.2 degrees Fahrenheit. It went up, not down.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient2",
+     "text": "I feel so cold and shaky, dear. And my back hurts on this side, just under my ribs.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "Her heart rate is 110, her breathing is 24, and her blood pressure dropped to 92 over 56.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Her fever went up, even with the medicine. Mike, would you give her more acetaminophen now, or do something else?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "You see the vital signs and hear the proposal. Your call: what is the priority action?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "Something else. It is too soon for another dose, and that could hurt her liver. She has a known infection, low blood pressure, a fast heart rate, and fast breathing. This looks like urosepsis. That is a urinary infection that has spread through the body.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "I agree. She is getting worse fast. Let's call Dr. Okafor right now using SBAR.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Mrs. Vance showed clear warning signs of sepsis: a rising fever, a fast heart rate, fast breathing, and low blood pressure.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Another dose of acetaminophen would not treat the infection. It would only waste time she does not have.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Here is how the NCLEX tests these warning signs.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    }
+   ]
+  },
+  {
+   "set": "nursing_home_room",
+   "clock": "14:55",
+   "card": "",
+   "characters": [
+    "mike",
+    "jordan"
+   ],
+   "lines": [
+    {
+     "who": "marsha",
+     "text": "Mike dials Dr. Okafor on speakerphone with his preceptor Jordan beside him, ready with his SBAR notes.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "Dr. Okafor, this is Mike, nursing student at Willow Creek calling with my preceptor Jordan about Mrs. Vance. Her fever rose to 102.2 despite acetaminophen, her blood pressure fell to 92 over 56, and she has new flank pain.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "dr_okafor",
+     "text": "Thank you for that clear report, Mike. This sounds like urosepsis. Jordan, call 911 and send her to the emergency room. While you wait, draw two sets of blood cultures, start a five hundred milliliter normal saline bolus, and give ceftriaxone, one gram IV.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Reading back your orders: call 911, draw two sets of blood cultures, start a five hundred milliliter normal saline bolus, and give ceftriaxone, one gram IV. She has no drug allergies.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "The ambulance is on its way. Mike, the IV antibiotic is here. Do I hang it now, or is there something we do before it?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "Orders are in and the clock is ticking. Your call: which action must come first?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "Blood cultures first. If the antibiotic goes in first, it can kill the germs in the sample. Then the lab may not find out which germ is making her sick.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "dr_okafor",
+     "text": "That is right. Draw the cultures quickly, then give the antibiotic right away. Do not let anything delay it.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Draw blood cultures before the antibiotic, so the lab can find the exact germ. But do it fast, because antibiotics in sepsis cannot wait.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "The IV fluid helps bring her blood pressure back up, so blood keeps reaching her brain, heart, and kidneys.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Here is how the right order of steps shows up on test day.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    }
+   ]
+  }
+ ],
+ "words": 2172,
+ "plain_checked": true
+}
