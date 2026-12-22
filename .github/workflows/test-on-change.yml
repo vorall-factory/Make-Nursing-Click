@@ -63,3 +63,5 @@ jobs:
         run: python tests/flow_run.py
       - name: Bad answers on purpose (nothing may crash)
         run: python tests/fuzz_run.py
+      - name: Vertical edition and Instagram (nothing posted)
+        run: python tests/vertical_run.py

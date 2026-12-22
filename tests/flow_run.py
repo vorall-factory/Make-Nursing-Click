@@ -82,6 +82,7 @@ lesson.ask = answer
 google_io.Drive, google_io.YouTube, google_io.send_email = Drive, YouTube, lambda to, s, h: MAIL.append((s, h))
 episode.Episode, episode.thumbnail, episode.short = Ep, lambda s, b, p: open(p, "w").close(), lambda *a: open(a[-1], "w").close()
 episode.short_window = lambda ep, i: (0, 100)
+main.vertical = types.SimpleNamespace(Vertical=lambda ep, hook: types.SimpleNamespace(render=lambda wav, out: open(out, "w").close() or 165.0))
 practice.make_practice = lambda *a: 12
 story.make_plain, story.design_pictures = lambda s, m: None, lambda *a: None
 NOW = [dt.datetime(2026, 12, 23, 0, 30, tzinfo=NY)]
@@ -106,6 +107,7 @@ for hm in ("05:00", "12:00", "19:00"):
     assert VIDEOS[h["short_id"]]["publishAt"] == (dt.datetime.fromisoformat(h["publish_at"]) + dt.timedelta(hours=2)).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     assert h["video_id"] in VIDEOS[h["short_id"]]["about"]
 topics = [h["curriculum_topic"] for h in state()["history"]]
+assert [i["n"] for i in state("instagram.json")["waiting"]] == [1, 2, 3], "every lesson must leave a Reel for Instagram"
 log = json.loads(FILES["bible.json"])["story_log"]
 assert log[0]["open"] == f"Next time, {topics[1]}" and log[1]["open"] == f"Next time, {topics[2]}", "a teaser promised the wrong topic"
 d = json.loads(FILES["draft_lesson_1.json"])

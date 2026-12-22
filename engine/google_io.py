@@ -105,6 +105,9 @@ class Drive:
         with open(path, "wb") as f:
             f.write(self.svc.files().get_media(fileId=file_id, supportsAllDrives=True).execute(num_retries=3))
 
+    def delete(self, file_id: str):
+        self.svc.files().delete(fileId=file_id, supportsAllDrives=True).execute(num_retries=3)
+
     def write_json(self, folder_id: str, name: str, obj):
         body = io.BytesIO(json.dumps(obj, indent=1).encode())
         media = MediaIoBaseUpload(body, mimetype="application/json", resumable=False)

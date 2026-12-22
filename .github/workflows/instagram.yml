@@ -1,0 +1,44 @@
+name: Make Nursing Click Instagram
+
+# Posts the vertical edition of each lesson as a Reel, about an hour after the lesson is public (engine/instagram.py).
+on:
+  schedule:
+    - cron: "23 0-4,10-23 * * *"   # every hour, 5:23 AM to 11:23 PM New York (winter); does nothing when no Reel is due
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check = prove Instagram is connected (posts nothing) · post = post the Reel that is due"
+        type: choice
+        options: [check, post]
+        default: check
+
+concurrency:
+  group: instagram
+  cancel-in-progress: false
+
+permissions:
+  contents: write          # only for the "ig-media" branch, where Instagram fetches the video
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+      META_MNC_TOKEN: ${{ secrets.META_MNC_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -q -c constraints.txt requests PyYAML google-api-python-client google-auth || pip install -q requests PyYAML google-api-python-client google-auth
+      - name: Instagram
+        run: |
+          ARGS=""
+          [ "${{ inputs.mode }}" = "check" ] && ARGS="--check"
+          python -m engine.instagram $ARGS

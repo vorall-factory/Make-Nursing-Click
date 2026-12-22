@@ -191,7 +191,8 @@
        "text": "Your call: do you push the pain medicine right now, or what must you do first?",
        "expr": "neutral",
        "pose": "stand",
-       "style": "say"
+       "style": "say",
+       "pause": true
       },
       {
        "who": "priya",
@@ -315,7 +316,8 @@
        "text": "Your call: what is the nurse's priority action right now?",
        "expr": "neutral",
        "pose": "stand",
-       "style": "say"
+       "style": "say",
+       "pause": true
       },
       {
        "who": "priya",
@@ -502,7 +504,8 @@
        "text": "You are standing right beside them at the computer. Your call: can you check off the goal as met right now?",
        "expr": "neutral",
        "pose": "stand",
-       "style": "say"
+       "style": "say",
+       "pause": true
       },
       {
        "who": "mike",
@@ -591,7 +594,8 @@
        "text": "You see the vital signs and hear the proposal. Your call: what is the priority action?",
        "expr": "neutral",
        "pose": "stand",
-       "style": "say"
+       "style": "say",
+       "pause": true
       },
       {
        "who": "mike",
@@ -679,7 +683,8 @@
        "text": "Orders are in and the clock is ticking. Your call: which action must come first?",
        "expr": "neutral",
        "pose": "stand",
-       "style": "say"
+       "style": "say",
+       "pause": true
       },
       {
        "who": "mike",
