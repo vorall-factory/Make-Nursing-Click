@@ -442,18 +442,14 @@ class Episode:
             self.audio_parts.append((self.t, sound.sfx("whoosh", k + 3), 0.5))
             self.t += 2.8
             self._close(b)
+            # OWNER RULE: the case plays out live; right after each decision, its NCLEX-style question - then the
+            # story continues. No classroom cutaway.
+            qs = case.get("questions", [])
             for i, sc in enumerate(case.get("scenes", [])):
                 self._scene(sc, i)
-            if case.get("exam_talk"):
-                b = self._block("examtalk", teach, "day", host, card=("How it's tested", "Nursing school & NCLEX"),
-                                live=True, ambience="quiet")
-                self.t += 1.6
-                for line in case["exam_talk"]:
-                    ev = self._line({"who": NARRATOR, "text": line, "moment": None, "no_moment": True}, b)
-                    ev["state"] = {"marsha": ("neutral", "clipboard")}
-                self._close(b)
-            for j, q in enumerate(case.get("questions", [])):
-                self._question(q, k, j, case.get("class"))
+                for j, q in enumerate(qs):
+                    if q.get("after_scene", 0) == i or (i == len(case["scenes"]) - 1 and q.get("after_scene", 0) > i):
+                        self._question(q, k, j, case.get("class"), sc.get("set"), case.get("nurse"))
         # 4. recap
         b = self._block("teach", teach, "day", host, card=("Think like a nurse", ""), live=True, ambience="quiet")
         self.audio_parts.append((self.t, sound.sfx("whoosh", 8), 0.45))
@@ -514,12 +510,12 @@ class Episode:
         self.t += 0.6
         self._close(b)
 
-    def _question(self, q: dict, k: int, j: int, cls: str | None):
+    def _question(self, q: dict, k: int, j: int, cls: str | None, set_id: str | None = None, nurse: str | None = None):
         """Exam question: the narrator reads it, a countdown runs (pause if you need more time), the answer lights
         up and the narrator explains why."""
         letters = "ABCD"
-        b = self._block("quiz", "teaching_room" if "teaching_room" in self.sets else None, "day", q=q,
-                        label=f"Exam question · {CLASS_NAMES.get(cls, 'NCLEX-style')}")
+        b = self._block("quiz", set_id if set_id in self.sets else next(iter(self.sets)), "day", q=q, nurse=nurse,
+                        label=f"How it could show up on an exam · {CLASS_NAMES.get(cls, '')}".rstrip(" ·"))
         self.audio_parts.append((self.t, sound.sfx("elevator_ding", 2), 0.35))
         self.t += 1.0
         sata = q.get("type") == "sata"
@@ -574,7 +570,7 @@ class Episode:
     def _positions(self, chars, kind, block_kind=""):
         n = len(chars)
         xs = {1: [0.5], 2: [0.33, 0.67], 3: [0.22, 0.5, 0.78], 4: [0.16, 0.39, 0.61, 0.84]}.get(n, [])
-        if block_kind in ("teach", "examtalk") and n == 1:
+        if block_kind == "teach" and n == 1:
             xs = [0.76]                               # Marsha stands to the right of the title card, never under it
         feet = 1060 if kind != "car" else 1240
         return {c: (int(W * x), feet) for c, x in zip(chars, xs)}
@@ -661,14 +657,16 @@ class Episode:
                          q.get("type") == "sata", t >= reveal, left, total)
         slide = max(0.0, 1 - (t - b["start"]) / 0.4)
         paste(f, card, 60 - slide * 300, (H - card.shape[0]) // 2 - 40)
-        if "marsha" in self.chars:              # Marsha beside the question: points while it's read, smiles at the answer
+        who = b.get("nurse") if b.get("nurse") in self.chars else "marsha"
+        if who in self.chars:                  # the nurse from the case beside the question, in the same hospital room
             pose = "point" if t < cd_start else ("clipboard" if t < reveal else "stand")
-            expr = "neutral" if t < reveal else "happy"
-            img, an = puppet.render(self.chars["marsha"]["spec"], pose, expr, 0, ((t % 3.3) < 0.12), -0.6, 860, flip=True)
+            expr = "worried" if t < reveal else "happy"
+            img, an = puppet.render(self.chars[who]["spec"], pose, expr, 0, ((t % 3.3) < 0.12), -0.6, 860, flip=True)
             paste(f, img, 1610 - an["feet"][0], 1100 - an["feet"][1])
         if cd_start <= t < reveal:
             c = subtitle("Pause the video if you need more time", 99, 760)
-            paste(f, c, (W - c.shape[1]) / 2, H - c.shape[0] - 40)     # bottom, clear of the countdown ring
+            cy = (H - card.shape[0]) // 2 - 40                        # inside the card's empty bottom, under the options
+            paste(f, c, 60 + 36, cy + card.shape[0] - c.shape[0] - 30)
         if ln and t >= reveal and t <= ln["end"] + 0.6:     # the 'why' as subtitles
             self._subtitle(f, ln, t, y=H - 230, width=1240, x=60)
         return f
@@ -770,14 +768,14 @@ class Episode:
             paste(f, c, 80, (H - c.shape[0]) / 2 - 40 + max(0, 1 - lt / 0.5) * 60)
         if "card" in b and kind not in ("scene", "bumper"):
             title, sub = b["card"]
-            show = kind in ("casecard", "end") or lt < {"teach": 2.55, "examtalk": 2.4}.get(kind, 2.0)   # title clears before the first word
+            show = kind in ("casecard", "end") or lt < {"teach": 2.55}.get(kind, 2.0)   # title clears before the first word
             if show:
                 if kind == "casecard":
                     sub = " · ".join(x for x in (b.get("sub"), sub) if x)
                     c = big_card(title, sub, size=150)
                 else:
                     c = big_card(title, sub, size=120 if kind != "teach" else 100)
-                y = (H - c.shape[0]) / 2 - (190 if kind in ("teach", "examtalk") else 0)
+                y = (H - c.shape[0]) / 2 - (190 if kind == "teach" else 0)
                 paste(f, c, (W - c.shape[1]) / 2, y)
             if kind == "end":
                 note = subtitle("Lessons are made with AI tools for study purposes only. Always follow your program and facility policies.", 999, 1300)
@@ -798,9 +796,8 @@ class Episode:
             more = bnd < len(words)
             text = " ".join(words[a:bnd]) + (" …" if more else "")
             shown = min(shown - a, bnd - a) + (1 if more and shown >= bnd else 0)
-            if ln["who"] == NARRATOR:
-                if kind == "examtalk":                 # teaching narration gets subtitles
-                    self._subtitle(f, ln, t)
+            if ln["who"] == NARRATOR:                  # the narrator is heard and read (subtitles)
+                self._subtitle(f, ln, t)
             elif live:
                 c = self.chars[ln["who"]]
                 pos = self._positions(b["chars"], self.sets[b["set"]]["spec"].get("kind"), b["kind"])

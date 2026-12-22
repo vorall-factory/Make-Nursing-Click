@@ -190,6 +190,9 @@ def run(args) -> int:
 
     draft_name = f"draft_lesson_{n}.json"
     script = None if args.rewrite else read(draft_name, None)
+    if isinstance(script, dict) and script.get("format") != lesson.FORMAT:
+        print("[lesson] saved draft is in an older layout - writing it again")
+        script = None
     if not isinstance(script, dict) or not script.get("cases"):
         done = [h.get("curriculum_topic") or h.get("topic", "") for h in state["history"]]
         script = lesson.write_lesson(n, cfg["schedule"].get("minutes", 17), model, done, bible)

@@ -225,6 +225,7 @@ LINE_SHAPE = f"""A line: {{"who": "{MARSHA}|a coworker id|narrator", "text": "1-
   "pause": true only on the narrator's "Your call" line that hands the decision to the viewer}}"""
 
 
+FORMAT = 2       # script layout version: 2 = question right after each decision, with the reflection before it
 KNOWN_SETS: list[dict] = []          # fixed sets + sets the bot built for earlier lessons (filled by write_lesson)
 
 
@@ -326,25 +327,31 @@ def write_case(pl: dict, case: dict, k: int, model: str) -> dict:
 CAST: {_cast_text()}
 CASE PLAN: {_j(case)}
 
-Write it as short scenes, one per step (about 300-380 words of dialogue in total):
+THIS IS A STORY, NOT A CLASSROOM (owner rule): the case plays out live in the hospital like an anime episode worth
+watching. Write one short scene per step (about 300-380 words of dialogue in total). Each scene builds up to ONE
+decision the nurses make, and right after that decision the video shows an NCLEX-style question about it - then the
+story continues with the next scene and the next decision.
  - step 1: {case['nurse']} calls {case['helper']} into the room (or over at the station), says who the patient is and
-   what's going on, then asks the question. {case['helper']} answers {'correctly, explaining why' if case.get('helper_right', True) else 'WRONG at first (a common student mistake); then someone corrects it clearly with the reason'}.
- - later steps continue the same patient ("Later that night...") with a new question.
- - {('DOCTOR: ' + case['doctor'] + ' is in this case - e.g. gives a verbal/phone/written order or gets an SBAR call. The question is about what the nurse checks or does FIRST with that order, from the angle: ' + str(case.get('angle', ''))) if case.get('doctor') else 'Angle: ' + str(case.get('angle', 'priority'))}
- - the narrator may add a short line to set the time or show something happening.
-Then the TEACHING PART:
- - "exam_talk": 3-5 narrator lines: what the nurse did and why, and the different ways this exact situation is asked
-   in nursing school and on the NCLEX (priority, first action, needs follow-up, teaching, select-all).
- - "questions": 2 NCLEX-style questions from this case.
+   what's going on, then asks what to do. {case['helper']} answers {'correctly, explaining why' if case.get('helper_right', True) else 'WRONG at first (a common student mistake); then someone corrects it clearly with the reason'}.
+ - later steps continue the same patient ("Later that night...") and end at a new decision.
+ - {('DOCTOR: ' + case['doctor'] + ' is in this case - e.g. gives a verbal/phone/written order or gets an SBAR call. The decision is about what the nurse checks or does FIRST with that order, from the angle: ' + str(case.get('angle', ''))) if case.get('doctor') else 'Angle: ' + str(case.get('angle', 'priority'))}
+ - the narrator may add a short line to set the time or show something happening. No lecture, no classroom.
+"questions": ONE NCLEX-style question per scene (one per decision), with "after_scene": the scene's index (0, 1, 2).
+ The question tests the decision that was just made, asked the way nursing school and the NCLEX ask it (priority, first
+ action, needs follow-up, teaching, select-all). Its rationale ends with one sentence on how this shows up on exams.
 Scene shape: {{"set": "{case['set']}", "clock": "HH:MM", "card": "short on-screen card like 'ROOM 512 - 7:40 AM' or 'LATER THAT NIGHT'",
   "characters": ["ids on screen, max 3"], "lines": [...]}}
 {LINE_SHAPE}
-Question shape: {{"type": "single|sata", "stem": "the question (one or two sentences)",
+BEFORE each question there is NO classroom intro. Instead (owner rule):
+ - "reflect": 1-2 narrator lines, still inside the hospital moment, that reflect on what just happened and quickly
+   explain the nurse's decision and why it was right (or why the first answer was wrong).
+ - "lead_in": one short narrator line that bridges to the question, e.g. "On an exam, this exact moment could look like this."
+Question shape: {{"after_scene": 0, "reflect": ["..."], "lead_in": "...", "type": "single|sata", "stem": "You are the nurse... (one or two sentences)",
   "options": ["four options, no letters"], "answer": [index numbers of the correct options, 0-3],
-  "rationale": "2-3 plain sentences: why the answer is right and why the most tempting wrong option is wrong"}}
-Return JSON: {{"scenes": [...], "exam_talk": ["..."], "questions": [...]}}"""
+  "rationale": "2-3 plain sentences: why the answer is right, why the most tempting wrong option is wrong, how exams ask it"}}
+Return JSON: {{"scenes": [...], "questions": [...]}}"""
     out = _ask(prompt, model, 0.85, "scenes")
-    return _clean_case(out, case)
+    return _clean_case(out, dict(case, nurse=case.get("nurse")))
 
 
 def _clean_line(ln: dict, ids: set) -> dict | None:
@@ -397,11 +404,28 @@ def _clean_case(out: dict, case: dict) -> dict:
         ans = sorted({_answer_index(a) for a in (q.get("answer") if isinstance(q.get("answer"), list) else [q.get("answer")])} - {None})
         if not ans or not str(q.get("stem", "")).strip():
             continue
-        qs.append({"type": "sata" if len(ans) > 1 or q.get("type") == "sata" else "single", "stem": str(q["stem"]).strip(),
+        after = q.get("after_scene")
+        after = int(after) if str(after).strip().isdigit() else len(qs)
+        bridge = [str(x).strip() for x in (q.get("reflect") or [])[:2] if str(x).strip()]
+        if str(q.get("lead_in") or "").strip():
+            bridge.append(str(q["lead_in"]).strip())
+        qs.append({"after_scene": min(after, max(0, len(scenes) - 1)), "_bridge": bridge,
+                   "type": "sata" if len(ans) > 1 or q.get("type") == "sata" else "single", "stem": str(q["stem"]).strip(),
                    "options": [re.sub(r"^\s*[A-Da-d][\).:]\s*", "", str(o)).strip() for o in q["options"]],
                    "answer": ans, "rationale": str(q.get("rationale", "")).strip()})
-    talk = [str(x).strip() for x in out.get("exam_talk", []) if str(x).strip()][:6]
-    return {"title": case.get("title", ""), "class": case.get("class"), "scenes": scenes, "exam_talk": talk, "questions": qs[:2]}
+    qs.sort(key=lambda q: q["after_scene"])
+    for q in qs:
+        # the reflection and the bridge are the last narrator lines of the decision's scene (hospital, not classroom)
+        bridge = q.pop("_bridge", [])
+        if not scenes:
+            continue
+        lines = scenes[q["after_scene"]]["lines"]
+        said = {ln["text"] for ln in lines}
+        for text in bridge:
+            if text not in said:
+                lines.append({"who": NARRATOR, "text": text, "reflect": True})
+    return {"title": case.get("title", ""), "class": case.get("class"), "nurse": case.get("nurse"),
+            "scenes": scenes, "questions": qs[:3]}
 
 
 def review_case(pl: dict, written: dict, model: str) -> tuple[bool, dict, list]:
@@ -419,14 +443,14 @@ Check every line, exam explanation, question, answer key and rationale for:
  - lines a listener could not follow (too hard), keeping the correct medical term with a plain explanation
 CASE: {_j(written)}
 Return JSON: {{"ok": true|false (true only if the case is accurate as returned), "issues": ["each problem you found"],
- "case": {{the full corrected case in exactly the same shape: "scenes", "exam_talk", "questions"}} }}
+ "case": {{the full corrected case in exactly the same shape: "scenes", "questions" (keep each question's "after_scene")}} }}
 If something cannot be made accurate, delete it from the case."""
     out = _ask(prompt, model, 0.2, "case")
     fixed = out.get("case") if isinstance(out.get("case"), dict) else None
     issues = [str(x) for x in out.get("issues", []) if str(x).strip()]
     if fixed:
         fixed = _clean_case(fixed, {"set": written["scenes"][0]["set"] if written["scenes"] else "patient_room",
-                                    "title": written["title"], "class": written["class"]})
+                                    "title": written["title"], "class": written["class"], "nurse": written.get("nurse")})
         if not fixed["scenes"]:
             fixed = None
     return bool(out.get("ok")), fixed or written, issues
@@ -490,12 +514,12 @@ def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bib
     meta = youtube_meta(pl, model)
     script = {"n": n, "title": pl["title"], "topic": pl["topic"], "classes": pl["classes"],
               "think_like_a_nurse": pl.get("think_like_a_nurse", ""), "intro": intro, "cases": cases, "recap": recap,
-              "youtube": meta, "review": review_log, "curriculum_topic": pl["curriculum_topic"],
+              "youtube": meta, "review": review_log, "curriculum_topic": pl["curriculum_topic"], "format": FORMAT,
               "client_need": pl.get("client_need", "")}
     script["scenes"] = [sc for c in cases for sc in c["scenes"]]   # flat list (thumbnail, history, pictures)
     words = sum(len(l["text"].split()) for l in intro + recap) + sum(
         len(l["text"].split()) for c in cases for sc in c["scenes"] for l in sc["lines"]) + sum(
-        len(" ".join(c["exam_talk"]).split()) + sum(len((q["stem"] + " " + " ".join(q["options"]) + " " + q["rationale"]).split())
+        sum(len((q["stem"] + " " + " ".join(q["options"]) + " " + q["rationale"]).split())
                                                     for q in c["questions"]) for c in cases)
     script["words"] = words
     print(f"[lesson] {len(cases)} cases cleared the clinical review; {words} words (~{words / WPM:.1f} min + countdowns)")
