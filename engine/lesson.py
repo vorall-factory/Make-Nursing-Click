@@ -511,7 +511,7 @@ def _clean_line(ln: dict, ids: set) -> dict | None:
            "expr": ln.get("expr") if ln.get("expr") in puppet.EXPRS else "neutral",
            "pose": ln.get("pose") if ln.get("pose") in puppet.POSES else "stand", "style": "say"}
     m = str(ln.get("moment") or "").strip()
-    if m in moments.MOMENTS:
+    if m in moments.NAMES:
         out["moment"] = m
     elif m == "custom" and str(ln.get("picture", "")).strip():
         out["moment"], out["picture"] = "custom", str(ln["picture"]).strip()

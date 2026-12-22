@@ -1,0 +1,1507 @@
+{
+ "n": 4,
+ "title": "Mastering Dosage Calculations & Drip Rates Without Panic",
+ "topic": "dosage calculations and drip rates",
+ "classes": [
+  "pharm",
+  "medsurg"
+ ],
+ "think_like_a_nurse": "Always verify your math twice, know your safe dose limits, and check the independent double-check before touching a high-alert IV pump.",
+ "intro": [
+  {
+   "who": "marsha",
+   "text": "Your heart drops just a bit when you look at that IV bag and realize you have to do the math right now.",
+   "expr": "worried",
+   "pose": "clipboard",
+   "style": "say",
+   "moment": "iv_pump"
+  },
+  {
+   "who": "marsha",
+   "text": "Welcome to Make Nursing Click. Today we are mastering dosage math and drip speeds without panic.",
+   "expr": "happy",
+   "pose": "stand",
+   "style": "say",
+   "moment": "meds"
+  },
+  {
+   "who": "marsha",
+   "text": "On a busy hospital shift, calculating an IV drip speed or weight-based medicine correctly keeps your patient safe from dangerous overdoses.",
+   "expr": "neutral",
+   "pose": "point",
+   "style": "say",
+   "moment": "iv_drip"
+  },
+  {
+   "who": "marsha",
+   "text": "Always check your math twice, know your safe dose limits, and get that second nurse check before touching a high-risk IV pump.",
+   "expr": "happy",
+   "pose": "crossed",
+   "style": "say",
+   "moment": "charting"
+  },
+  {
+   "who": "marsha",
+   "text": "Let's think like a nurse.",
+   "expr": "happy",
+   "pose": "hands_up",
+   "style": "say"
+  },
+  {
+   "who": "marsha",
+   "text": "Our first stop is the children's side of the ER. A little boy named Leo is burning up with a fever, and Mike has a calculator in his hand. Let us walk in and make nursing click!",
+   "expr": "neutral",
+   "pose": "hip",
+   "style": "say",
+   "moment": "child_bed",
+   "sfx": "monitor_alarm"
+  }
+ ],
+ "cases": [
+  {
+   "title": "Pounds or Kilograms? Leo's Fever Dose",
+   "class": "pharm",
+   "nurse": "mike",
+   "patient_char": {
+    "id": "patient1",
+    "name": "Leo Martinez",
+    "role": "patient, 6, Fever of 102.6 from an ear infection.",
+    "voice": "am_puck",
+    "speed": 1.0,
+    "color": "#7d8a99",
+    "spec": {
+     "name": "Patient",
+     "build": "slim",
+     "skin": "#8d5524",
+     "hair": "fade",
+     "hair_color": "#6b4a2b",
+     "outfit": "gown",
+     "top": "#a9c8e4",
+     "bottom": "#8a9a8c",
+     "shoes": "#f2d35a",
+     "shoe_kind": "socks",
+     "extras": []
+    },
+    "guest": true
+   },
+   "scenes": [
+    {
+     "set": "peds_room",
+     "clock": "10:00",
+     "card": "",
+     "characters": [
+      "patient1",
+      "mike",
+      "marsha"
+     ],
+     "lines": [
+      {
+       "who": "narrator",
+       "text": "You walk in with Mike, a nursing student, and Nurse Marsha. Leo is six. His cheeks are red and he is holding his ear.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient1",
+       "text": "My ear hurts so bad. And I'm hot. Can you make it stop?",
+       "expr": "sad",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "We are going to help you, Leo. First, hop on the scale for me, buddy.",
+       "expr": "happy",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "The scale says 44. The order is acetaminophen, 15 milligrams for every kilogram he weighs. So 44 times 15 is 660 milligrams. I'll go get it!",
+       "expr": "happy",
+       "pose": "clipboard",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "Hold on, Mike. Look at the scale again. 44 what?",
+       "expr": "worried",
+       "pose": "hands_up",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: what is wrong with Mike's math?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "mike",
+       "text": "Oh no. That scale is in pounds, not kilograms. I almost gave him more than double the dose.",
+       "expr": "shocked",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "That is why we stop and check. There are 2.2 pounds in one kilogram. So 44 divided by 2.2 is 20. Leo weighs 20 kilograms.",
+       "expr": "neutral",
+       "pose": "point",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "Then 20 kilograms times 15 milligrams is 300 milligrams. That is a very different number.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Mike's math was right, but he started with the wrong unit. A child's dose is based on kilograms, so pounds must be changed first.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "Divide pounds by 2.2, and then multiply by the dose. On an exam, this exact moment could look like this.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      }
+     ]
+    },
+    {
+     "set": "peds_room",
+     "clock": "10:10",
+     "card": "",
+     "characters": [
+      "patient1",
+      "mike",
+      "marsha"
+     ],
+     "lines": [
+      {
+       "who": "marsha",
+       "text": "Good. Now check the drug guide. Is 300 milligrams a safe dose for a boy his size?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "The guide says 10 to 15 milligrams for each kilogram. For Leo, that is 200 to 300 milligrams. So yes, 300 is safe.",
+       "expr": "neutral",
+       "pose": "clipboard",
+       "style": "say"
+      },
+      {
+       "who": "patient1",
+       "text": "Is it the pink kind? I only like the pink kind.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "It is the pink kind, Leo. Mike, the bottle says 160 milligrams in every 5 milliliters. How much do you pour?",
+       "expr": "happy",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: how many milliliters does Leo get?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "mike",
+       "text": "What I want, divided by what I have, times the volume. 300 divided by 160, times 5. That is about 9.4 milliliters.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "That is it. And we measure it with an oral syringe, never a kitchen spoon.",
+       "expr": "happy",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient1",
+       "text": "It tastes like bubble gum! Can Mike have some too?",
+       "expr": "laugh",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "The formula is the dose you want, divided by the dose you have, times the volume it comes in.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "Mike also checked the safe range before he gave it. That step catches a bad order, not just bad math. Here is how a test could ask it.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      }
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "after_scene": 0,
+     "type": "single",
+     "stem": "You are the nurse caring for a child who weighs 44 lb. The order is acetaminophen 15 mg/kg by mouth. How many milligrams do you give?",
+     "options": [
+      "660 mg",
+      "300 mg",
+      "150 mg",
+      "1,452 mg"
+     ],
+     "answer": [
+      1
+     ],
+     "rationale": "First change pounds to kilograms: 44 divided by 2.2 is 20 kg. Then 20 times 15 is 300 mg. The answer 660 is the trap for anyone who forgets to change pounds to kilograms."
+    },
+    {
+     "after_scene": 1,
+     "type": "single",
+     "stem": "You need to give 300 mg of liquid acetaminophen. The bottle says 160 mg in 5 mL. How many milliliters do you give? Round to the nearest tenth.",
+     "options": [
+      "2.7 mL",
+      "9.4 mL",
+      "15 mL",
+      "1.9 mL"
+     ],
+     "answer": [
+      1
+     ],
+     "rationale": "Divide the dose you want by the dose you have, then multiply by the volume: 300 divided by 160, times 5, is 9.4 mL. If you get 1.9, you forgot to multiply by the 5 mL. Always read how the question wants you to round."
+    }
+   ]
+  },
+  {
+   "title": "The Heparin Drip That Ran Too High",
+   "class": "pharm",
+   "nurse": "jordan",
+   "patient_char": {
+    "id": "patient2",
+    "name": "Mrs. Clara Higgins",
+    "role": "patient, 82, Blood clot in the lung, on a heparin drip. Came from Willow Creek.",
+    "voice": "bf_emma",
+    "speed": 0.95,
+    "color": "#7d8a99",
+    "spec": {
+     "name": "Patient",
+     "build": "curvy",
+     "skin": "#a0662f",
+     "hair": "curly",
+     "hair_color": "#efefef",
+     "outfit": "gown",
+     "top": "#a7c3dc",
+     "bottom": "#8a9a8c",
+     "shoes": "#f2d35a",
+     "shoe_kind": "socks",
+     "extras": [
+      "glasses"
+     ]
+    },
+    "guest": true
+   },
+   "scenes": [
+    {
+     "set": "patient_room",
+     "clock": "13:00",
+     "card": "",
+     "characters": [
+      "jordan",
+      "patient2",
+      "marsha"
+     ],
+     "lines": [
+      {
+       "who": "narrator",
+       "text": "Remember Mrs. Higgins from Willow Creek? In the hospital, the doctors found a blood clot in her lung. Now she is on a heparin drip.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient2",
+       "text": "Jordan, dear, my gums started bleeding when I brushed my teeth. Is that normal?",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Thank you for telling me, Mrs. Higgins. Let me look at your new labs.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Her aPTT is 95 seconds. That is the test that shows how long her blood takes to clot. Our goal is 46 to 70.",
+       "expr": "worried",
+       "pose": "clipboard",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "But she needs heparin for that clot. Maybe I should just leave it running and check again tonight.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: do you leave the drip running, or do something else first?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "marsha",
+       "text": "Do not leave it, Jordan. Her blood is taking too long to clot, and now she is bleeding. We stop the drip and call the doctor.",
+       "expr": "worried",
+       "pose": "hands_up",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "You are right. The high number and the bleeding go together. Stopping it now.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "One high lab value is a warning. A high lab value plus bleeding means act now.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "On an exam, this moment could look like this.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      }
+     ]
+    },
+    {
+     "set": "patient_room",
+     "clock": "13:10",
+     "card": "",
+     "characters": [
+      "jordan",
+      "patient2",
+      "marsha",
+      "dr_reyes"
+     ],
+     "lines": [
+      {
+       "who": "jordan",
+       "text": "Dr. Reyes, this is Jordan on 5 East, about Clara Higgins. She is on heparin for a clot in her lung. Her aPTT is 95, her gums are bleeding, and I stopped the drip.",
+       "expr": "worried",
+       "pose": "phone",
+       "style": "say",
+       "moment": "sbar"
+      },
+      {
+       "who": "dr_reyes",
+       "text": "Good call. Keep it off for one hour. Then restart it at 1,000 units an hour, and repeat the aPTT six hours after that.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Reading that back. Off for one hour, restart at 1,000 units an hour, and an aPTT six hours after the restart.",
+       "expr": "neutral",
+       "pose": "clipboard",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "Now the pump wants milliliters, not units. The bag has 25,000 units in 500 milliliters. What is your first step?",
+       "expr": "neutral",
+       "pose": "point",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: what number goes in the pump?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "jordan",
+       "text": "First, how much is in one milliliter? 25,000 divided by 500 is 50 units. Then 1,000 divided by 50 is 20. So the pump runs at 20 milliliters per hour.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "moment": "iv_pump"
+      },
+      {
+       "who": "marsha",
+       "text": "I got 20 too, and I did it on my own paper. That is what a real double check is.",
+       "expr": "happy",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient2",
+       "text": "Two of you checking my numbers. I feel very fancy.",
+       "expr": "happy",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Find how many units are in one milliliter first. Then divide the ordered dose by that number.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "Heparin is a high-alert drug, so a second nurse does the math alone and then you compare. Here is how a test could ask it.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      }
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "after_scene": 0,
+     "type": "sata",
+     "stem": "You are the nurse caring for a client on a heparin drip. The goal for the aPTT is 46 to 70 seconds. Which findings do you report right away? Select all that apply.",
+     "options": [
+      "Black, tarry stools",
+      "Pink urine",
+      "An aPTT of 60 seconds",
+      "A sudden, severe headache"
+     ],
+     "answer": [
+      0,
+      1,
+      3
+     ],
+     "rationale": "Black stools, pink urine, and a sudden severe headache can all be signs of bleeding inside the body. An aPTT of 60 is inside the goal, so it is what we want. On select-all questions, judge each option by itself."
+    },
+    {
+     "after_scene": 1,
+     "type": "single",
+     "stem": "The order is heparin 1,000 units/hr. The bag has 25,000 units in 500 mL. What rate do you set on the pump?",
+     "options": [
+      "50 mL/hr",
+      "20 mL/hr",
+      "25 mL/hr",
+      "10 mL/hr"
+     ],
+     "answer": [
+      1
+     ],
+     "rationale": "25,000 units divided by 500 mL is 50 units in each mL. Then 1,000 divided by 50 is 20 mL/hr. The number 50 is the trap: that is the strength of the bag, not the rate."
+    }
+   ]
+  },
+  {
+   "title": "A Falling Blood Pressure and a Strong Drip",
+   "class": "pharm",
+   "nurse": "priya",
+   "patient_char": {
+    "id": "patient3",
+    "name": "Mr. Walter Brooks",
+    "role": "patient, 74, Septic shock.",
+    "voice": "am_adam",
+    "speed": 0.95,
+    "color": "#7d8a99",
+    "spec": {
+     "name": "Patient",
+     "build": "male",
+     "skin": "#f1c27d",
+     "hair": "waves",
+     "hair_color": "#a6a6a6",
+     "outfit": "gown",
+     "top": "#a9c8e4",
+     "bottom": "#7d93a8",
+     "shoes": "#f2d35a",
+     "shoe_kind": "socks",
+     "extras": [
+      "glasses"
+     ]
+    },
+    "guest": true
+   },
+   "scenes": [
+    {
+     "set": "er_bay",
+     "clock": "19:45",
+     "card": "",
+     "characters": [
+      "priya",
+      "patient3",
+      "jordan",
+      "dr_chen"
+     ],
+     "lines": [
+      {
+       "who": "priya",
+       "text": "Mr. Brooks is in septic shock. We gave him fluids, but his blood pressure is still 82 over 42.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say",
+       "moment": "bp_cuff"
+      },
+      {
+       "who": "patient3",
+       "text": "I feel so dizzy. Everything is spinning.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "dr_chen",
+       "text": "Start norepinephrine at 8 micrograms per minute. We want his mean pressure at 65 or higher.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "I have the bag! His pressure is so low. I'll run it at 50 milliliters an hour to get it up fast.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "priya",
+       "text": "Stop, Jordan. Where did 50 come from?",
+       "expr": "shocked",
+       "pose": "hands_up",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: the order is 8 micrograms per minute. How do you find the right pump rate?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "jordan",
+       "text": "I guessed. That is not okay with a drug this strong. Let's do the math.",
+       "expr": "sad",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "priya",
+       "text": "The bag has 4 milligrams in 250 milliliters. 4 milligrams is 4,000 micrograms. Divide that by 250, and there are 16 micrograms in each milliliter.",
+       "expr": "neutral",
+       "pose": "point",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "He needs 8 micrograms a minute. Times 60 minutes, that is 480 micrograms an hour. 480 divided by 16 is 30. So the pump runs at 30 milliliters per hour.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "moment": "iv_pump"
+      },
+      {
+       "who": "priya",
+       "text": "I got 30 too. Now we can start it, and we check his pressure every few minutes.",
+       "expr": "happy",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "At 50 milliliters an hour, he would have gotten far too much. His blood pressure could have shot up.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "Make the units match, change minutes to hours, then divide. On an exam, it could look like this.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      }
+     ]
+    },
+    {
+     "set": "er_bay",
+     "clock": "21:45",
+     "card": "2 HOURS LATER",
+     "characters": [
+      "priya",
+      "patient3",
+      "jordan"
+     ],
+     "lines": [
+      {
+       "who": "patient3",
+       "text": "The room stopped spinning. I might even want a sandwich.",
+       "expr": "happy",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "I like hearing that, Mr. Brooks. Your blood pressure is 112 over 64.",
+       "expr": "happy",
+       "pose": "stand",
+       "style": "say",
+       "moment": "bp_cuff"
+      },
+      {
+       "who": "priya",
+       "text": "Jordan, he also has a plain IV fluid order. 1,000 milliliters over 8 hours. The extra pump is broken, so that one has to run by gravity. The norepinephrine always stays on its pump.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "So I have to count drops. The tubing says 15 drops in every milliliter.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "moment": "iv_drip"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: how many drops a minute?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "jordan",
+       "text": "1,000 divided by 8 is 125 milliliters an hour. Times 15 drops is 1,875. Divided by 60 minutes is about 31 drops a minute.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "priya",
+       "text": "31. You can't count a piece of a drop, so we round to a whole number. Nice work tonight, Jordan.",
+       "expr": "happy",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "For drops, take the milliliters per hour, times the drops in each milliliter, and divide by 60.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "Strong drugs like norepinephrine never run by gravity. Here is the last one, the way a test could ask it.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      }
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "after_scene": 0,
+     "type": "single",
+     "stem": "The order is norepinephrine 8 mcg/min. The bag has 4 mg in 250 mL. What rate do you set on the pump?",
+     "options": [
+      "8 mL/hr",
+      "16 mL/hr",
+      "30 mL/hr",
+      "50 mL/hr"
+     ],
+     "answer": [
+      2
+     ],
+     "rationale": "4 mg is 4,000 mcg, and 4,000 divided by 250 is 16 mcg in each mL. The client needs 8 times 60, or 480 mcg each hour. Then 480 divided by 16 is 30 mL/hr."
+    },
+    {
+     "after_scene": 1,
+     "type": "single",
+     "stem": "The order is 1,000 mL of IV fluid over 8 hours. The tubing gives 15 gtt/mL. How many drops per minute do you count?",
+     "options": [
+      "21 gtt/min",
+      "31 gtt/min",
+      "42 gtt/min",
+      "125 gtt/min"
+     ],
+     "answer": [
+      1
+     ],
+     "rationale": "1,000 divided by 8 is 125 mL/hr. Then 125 times 15, divided by 60, is about 31 gtt/min. The number 125 is the trap: that is milliliters per hour, not drops per minute."
+    }
+   ]
+  }
+ ],
+ "recap": [
+  {
+   "who": "marsha",
+   "text": "Let us review how to think like a nurse when it comes to math and medication safety.",
+   "expr": "happy",
+   "pose": "stand",
+   "style": "say",
+   "moment": "meds"
+  },
+  {
+   "who": "marsha",
+   "text": "Always make the units match before you do the math. Pounds to kilograms. Milligrams to micrograms. Minutes to hours.",
+   "expr": "neutral",
+   "pose": "point",
+   "style": "say",
+   "moment": "meds"
+  },
+  {
+   "who": "marsha",
+   "text": "Use the same formula every time: what you want, divided by what you have, times the volume.",
+   "expr": "neutral",
+   "pose": "crossed",
+   "style": "say"
+  },
+  {
+   "who": "marsha",
+   "text": "High-alert drugs like heparin need a second nurse who does the math alone. Then you compare.",
+   "expr": "neutral",
+   "pose": "hip",
+   "style": "say"
+  },
+  {
+   "who": "marsha",
+   "text": "And ask if the answer makes sense. If a number looks strange, stop, check the drug guide, and call the provider or the pharmacist.",
+   "expr": "happy",
+   "pose": "stand",
+   "style": "say",
+   "moment": "sbar"
+  },
+  {
+   "who": "marsha",
+   "text": "Next time, the ER waiting room is full and everyone says they are first. We will work out who really gets seen first.",
+   "expr": "shocked",
+   "pose": "hands_up",
+   "style": "say",
+   "moment": "waiting_room",
+   "sfx": "monitor_alarm"
+  },
+  {
+   "who": "marsha",
+   "text": "You have got this! Hit subscribe so the next tricky topic finally clicks for you too.",
+   "expr": "happy",
+   "pose": "wave",
+   "style": "say",
+   "moment": "custom",
+   "picture": "Nurse Marsha smiling warmly and waving goodbye in front of the Make Nursing Click studio board."
+  }
+ ],
+ "youtube": {
+  "title": "Mastering Dosage Calculations & Drip Rates Without Panic (NCLEX Prep)",
+  "description": "Dosage math does not have to be scary. In this lesson you work through six real problems step by step: weight-based doses, liquid medicine, a heparin drip, a norepinephrine drip, and drops per minute.\n\nFollow Mike, Jordan and Priya as they catch the mistakes that hurt patients: the wrong unit, a guessed pump rate, and a drip left running too high.\n\nPause at every 'Your call', do the math yourself, then check it with NCLEX-style questions.",
+  "tags": [
+   "dosage calculations",
+   "drip rates nursing",
+   "pharmacology nursing",
+   "medical surgical nursing",
+   "nclex dosage calculation",
+   "iv flow rate math",
+   "nursing school math",
+   "how to calculate drip rate",
+   "nclex review",
+   "nursing student help",
+   "medication administration",
+   "safe dosage calculations",
+   "nursing pharmacology"
+  ],
+  "hashtags": [
+   "#NCLEX",
+   "#NursingSchool",
+   "#DosageCalculations"
+  ],
+  "thumb_text": "STOP THE MATH PANIC",
+  "short_hook": "44 pounds is NOT 44 kilograms"
+ },
+ "review": [
+  {
+   "case": "The Weight-Based Pediatric Bolus",
+   "cleared": true,
+   "issues": []
+  },
+  {
+   "case": "The Heparin Drip Titration",
+   "cleared": true,
+   "issues": []
+  },
+  {
+   "case": "The Vasopressor Infusion Rate",
+   "cleared": true,
+   "issues": []
+  },
+  {
+   "case": "whole lesson",
+   "cleared": true,
+   "light": false,
+   "issues": [
+    "Dec 22 2026: cases rewritten by hand with worked calculations (each one checked), patient lines given back to the patients, teaser matched to the next topic."
+   ]
+  }
+ ],
+ "curriculum_topic": "dosage calculations and drip rates",
+ "format": 3,
+ "client_need": "Pharmacological and Parenteral Therapies",
+ "story_note": "Mike caught a pounds-for-kilograms mistake with little Leo, Mrs. Higgins from Willow Creek is on heparin for a clot in her lung, and Jordan learned never to guess a pump rate.",
+ "teaser": "Next time, the ER waiting room is full and everyone says they are first. We will work out who really gets seen first.",
+ "guests": [
+  {
+   "id": "patient1",
+   "name": "Leo Martinez",
+   "role": "patient, 6, Fever of 102.6 from an ear infection.",
+   "voice": "am_puck",
+   "speed": 1.0,
+   "color": "#7d8a99",
+   "spec": {
+    "name": "Patient",
+    "build": "slim",
+    "skin": "#8d5524",
+    "hair": "fade",
+    "hair_color": "#6b4a2b",
+    "outfit": "gown",
+    "top": "#a9c8e4",
+    "bottom": "#8a9a8c",
+    "shoes": "#f2d35a",
+    "shoe_kind": "socks",
+    "extras": []
+   },
+   "guest": true
+  },
+  {
+   "id": "patient2",
+   "name": "Mrs. Clara Higgins",
+   "role": "patient, 82, Blood clot in the lung, on a heparin drip. Came from Willow Creek.",
+   "voice": "bf_emma",
+   "speed": 0.95,
+   "color": "#7d8a99",
+   "spec": {
+    "name": "Patient",
+    "build": "curvy",
+    "skin": "#a0662f",
+    "hair": "curly",
+    "hair_color": "#efefef",
+    "outfit": "gown",
+    "top": "#a7c3dc",
+    "bottom": "#8a9a8c",
+    "shoes": "#f2d35a",
+    "shoe_kind": "socks",
+    "extras": [
+     "glasses"
+    ]
+   },
+   "guest": true
+  },
+  {
+   "id": "patient3",
+   "name": "Mr. Walter Brooks",
+   "role": "patient, 74, Septic shock.",
+   "voice": "am_adam",
+   "speed": 0.95,
+   "color": "#7d8a99",
+   "spec": {
+    "name": "Patient",
+    "build": "male",
+    "skin": "#f1c27d",
+    "hair": "waves",
+    "hair_color": "#a6a6a6",
+    "outfit": "gown",
+    "top": "#a9c8e4",
+    "bottom": "#7d93a8",
+    "shoes": "#f2d35a",
+    "shoe_kind": "socks",
+    "extras": [
+     "glasses"
+    ]
+   },
+   "guest": true
+  }
+ ],
+ "website": false,
+ "course": "pharm",
+ "scenes": [
+  {
+   "set": "peds_room",
+   "clock": "10:00",
+   "card": "",
+   "characters": [
+    "patient1",
+    "mike",
+    "marsha"
+   ],
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "You walk in with Mike, a nursing student, and Nurse Marsha. Leo is six. His cheeks are red and he is holding his ear.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient1",
+     "text": "My ear hurts so bad. And I'm hot. Can you make it stop?",
+     "expr": "sad",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "We are going to help you, Leo. First, hop on the scale for me, buddy.",
+     "expr": "happy",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "The scale says 44. The order is acetaminophen, 15 milligrams for every kilogram he weighs. So 44 times 15 is 660 milligrams. I'll go get it!",
+     "expr": "happy",
+     "pose": "clipboard",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "Hold on, Mike. Look at the scale again. 44 what?",
+     "expr": "worried",
+     "pose": "hands_up",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Your call: what is wrong with Mike's math?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "pause": true
+    },
+    {
+     "who": "mike",
+     "text": "Oh no. That scale is in pounds, not kilograms. I almost gave him more than double the dose.",
+     "expr": "shocked",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "That is why we stop and check. There are 2.2 pounds in one kilogram. So 44 divided by 2.2 is 20. Leo weighs 20 kilograms.",
+     "expr": "neutral",
+     "pose": "point",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "Then 20 kilograms times 15 milligrams is 300 milligrams. That is a very different number.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Mike's math was right, but he started with the wrong unit. A child's dose is based on kilograms, so pounds must be changed first.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    },
+    {
+     "who": "narrator",
+     "text": "Divide pounds by 2.2, and then multiply by the dose. On an exam, this exact moment could look like this.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    }
+   ]
+  },
+  {
+   "set": "peds_room",
+   "clock": "10:10",
+   "card": "",
+   "characters": [
+    "patient1",
+    "mike",
+    "marsha"
+   ],
+   "lines": [
+    {
+     "who": "marsha",
+     "text": "Good. Now check the drug guide. Is 300 milligrams a safe dose for a boy his size?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "The guide says 10 to 15 milligrams for each kilogram. For Leo, that is 200 to 300 milligrams. So yes, 300 is safe.",
+     "expr": "neutral",
+     "pose": "clipboard",
+     "style": "say"
+    },
+    {
+     "who": "patient1",
+     "text": "Is it the pink kind? I only like the pink kind.",
+     "expr": "worried",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "It is the pink kind, Leo. Mike, the bottle says 160 milligrams in every 5 milliliters. How much do you pour?",
+     "expr": "happy",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Your call: how many milliliters does Leo get?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "pause": true
+    },
+    {
+     "who": "mike",
+     "text": "What I want, divided by what I have, times the volume. 300 divided by 160, times 5. That is about 9.4 milliliters.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "That is it. And we measure it with an oral syringe, never a kitchen spoon.",
+     "expr": "happy",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient1",
+     "text": "It tastes like bubble gum! Can Mike have some too?",
+     "expr": "laugh",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "The formula is the dose you want, divided by the dose you have, times the volume it comes in.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    },
+    {
+     "who": "narrator",
+     "text": "Mike also checked the safe range before he gave it. That step catches a bad order, not just bad math. Here is how a test could ask it.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    }
+   ]
+  },
+  {
+   "set": "patient_room",
+   "clock": "13:00",
+   "card": "",
+   "characters": [
+    "jordan",
+    "patient2",
+    "marsha"
+   ],
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Remember Mrs. Higgins from Willow Creek? In the hospital, the doctors found a blood clot in her lung. Now she is on a heparin drip.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient2",
+     "text": "Jordan, dear, my gums started bleeding when I brushed my teeth. Is that normal?",
+     "expr": "worried",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Thank you for telling me, Mrs. Higgins. Let me look at your new labs.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Her aPTT is 95 seconds. That is the test that shows how long her blood takes to clot. Our goal is 46 to 70.",
+     "expr": "worried",
+     "pose": "clipboard",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "But she needs heparin for that clot. Maybe I should just leave it running and check again tonight.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Your call: do you leave the drip running, or do something else first?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "pause": true
+    },
+    {
+     "who": "marsha",
+     "text": "Do not leave it, Jordan. Her blood is taking too long to clot, and now she is bleeding. We stop the drip and call the doctor.",
+     "expr": "worried",
+     "pose": "hands_up",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "You are right. The high number and the bleeding go together. Stopping it now.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "One high lab value is a warning. A high lab value plus bleeding means act now.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    },
+    {
+     "who": "narrator",
+     "text": "On an exam, this moment could look like this.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    }
+   ]
+  },
+  {
+   "set": "patient_room",
+   "clock": "13:10",
+   "card": "",
+   "characters": [
+    "jordan",
+    "patient2",
+    "marsha",
+    "dr_reyes"
+   ],
+   "lines": [
+    {
+     "who": "jordan",
+     "text": "Dr. Reyes, this is Jordan on 5 East, about Clara Higgins. She is on heparin for a clot in her lung. Her aPTT is 95, her gums are bleeding, and I stopped the drip.",
+     "expr": "worried",
+     "pose": "phone",
+     "style": "say",
+     "moment": "sbar"
+    },
+    {
+     "who": "dr_reyes",
+     "text": "Good call. Keep it off for one hour. Then restart it at 1,000 units an hour, and repeat the aPTT six hours after that.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Reading that back. Off for one hour, restart at 1,000 units an hour, and an aPTT six hours after the restart.",
+     "expr": "neutral",
+     "pose": "clipboard",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "Now the pump wants milliliters, not units. The bag has 25,000 units in 500 milliliters. What is your first step?",
+     "expr": "neutral",
+     "pose": "point",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Your call: what number goes in the pump?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "pause": true
+    },
+    {
+     "who": "jordan",
+     "text": "First, how much is in one milliliter? 25,000 divided by 500 is 50 units. Then 1,000 divided by 50 is 20. So the pump runs at 20 milliliters per hour.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "moment": "iv_pump"
+    },
+    {
+     "who": "marsha",
+     "text": "I got 20 too, and I did it on my own paper. That is what a real double check is.",
+     "expr": "happy",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient2",
+     "text": "Two of you checking my numbers. I feel very fancy.",
+     "expr": "happy",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Find how many units are in one milliliter first. Then divide the ordered dose by that number.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    },
+    {
+     "who": "narrator",
+     "text": "Heparin is a high-alert drug, so a second nurse does the math alone and then you compare. Here is how a test could ask it.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    }
+   ]
+  },
+  {
+   "set": "er_bay",
+   "clock": "19:45",
+   "card": "",
+   "characters": [
+    "priya",
+    "patient3",
+    "jordan",
+    "dr_chen"
+   ],
+   "lines": [
+    {
+     "who": "priya",
+     "text": "Mr. Brooks is in septic shock. We gave him fluids, but his blood pressure is still 82 over 42.",
+     "expr": "worried",
+     "pose": "stand",
+     "style": "say",
+     "moment": "bp_cuff"
+    },
+    {
+     "who": "patient3",
+     "text": "I feel so dizzy. Everything is spinning.",
+     "expr": "worried",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "dr_chen",
+     "text": "Start norepinephrine at 8 micrograms per minute. We want his mean pressure at 65 or higher.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "I have the bag! His pressure is so low. I'll run it at 50 milliliters an hour to get it up fast.",
+     "expr": "worried",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "priya",
+     "text": "Stop, Jordan. Where did 50 come from?",
+     "expr": "shocked",
+     "pose": "hands_up",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Your call: the order is 8 micrograms per minute. How do you find the right pump rate?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "pause": true
+    },
+    {
+     "who": "jordan",
+     "text": "I guessed. That is not okay with a drug this strong. Let's do the math.",
+     "expr": "sad",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "priya",
+     "text": "The bag has 4 milligrams in 250 milliliters. 4 milligrams is 4,000 micrograms. Divide that by 250, and there are 16 micrograms in each milliliter.",
+     "expr": "neutral",
+     "pose": "point",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "He needs 8 micrograms a minute. Times 60 minutes, that is 480 micrograms an hour. 480 divided by 16 is 30. So the pump runs at 30 milliliters per hour.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "moment": "iv_pump"
+    },
+    {
+     "who": "priya",
+     "text": "I got 30 too. Now we can start it, and we check his pressure every few minutes.",
+     "expr": "happy",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "At 50 milliliters an hour, he would have gotten far too much. His blood pressure could have shot up.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    },
+    {
+     "who": "narrator",
+     "text": "Make the units match, change minutes to hours, then divide. On an exam, it could look like this.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    }
+   ]
+  },
+  {
+   "set": "er_bay",
+   "clock": "21:45",
+   "card": "2 HOURS LATER",
+   "characters": [
+    "priya",
+    "patient3",
+    "jordan"
+   ],
+   "lines": [
+    {
+     "who": "patient3",
+     "text": "The room stopped spinning. I might even want a sandwich.",
+     "expr": "happy",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "I like hearing that, Mr. Brooks. Your blood pressure is 112 over 64.",
+     "expr": "happy",
+     "pose": "stand",
+     "style": "say",
+     "moment": "bp_cuff"
+    },
+    {
+     "who": "priya",
+     "text": "Jordan, he also has a plain IV fluid order. 1,000 milliliters over 8 hours. The extra pump is broken, so that one has to run by gravity. The norepinephrine always stays on its pump.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "So I have to count drops. The tubing says 15 drops in every milliliter.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "moment": "iv_drip"
+    },
+    {
+     "who": "narrator",
+     "text": "Your call: how many drops a minute?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "pause": true
+    },
+    {
+     "who": "jordan",
+     "text": "1,000 divided by 8 is 125 milliliters an hour. Times 15 drops is 1,875. Divided by 60 minutes is about 31 drops a minute.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "priya",
+     "text": "31. You can't count a piece of a drop, so we round to a whole number. Nice work tonight, Jordan.",
+     "expr": "happy",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "For drops, take the milliliters per hour, times the drops in each milliliter, and divide by 60.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    },
+    {
+     "who": "narrator",
+     "text": "Strong drugs like norepinephrine never run by gravity. Here is the last one, the way a test could ask it.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "reflect": true
+    }
+   ]
+  }
+ ],
+ "words": 1125,
+ "plain_checked": true
+}

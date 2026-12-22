@@ -56,7 +56,7 @@
    "expr": "neutral",
    "pose": "stand",
    "style": "say",
-   "moment": "heart",
+   "moment": "heart_monitor",
    "sfx": "heartbeat"
   },
   {

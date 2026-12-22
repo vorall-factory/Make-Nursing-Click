@@ -1,8 +1,8 @@
 """Locations drawn entirely in code. The story engine invents new ones as "set" settings:
 
-    {"id": "nurses_station", "name": "4 West nurses' station", "kind": "hospital",
+    {"id": "nurses_station", "name": "5 East nurses' station", "kind": "hospital",
      "wall": "#cfe4e0", "trim": "#86b0a9", "floor": "tile", "time": "night", "light": "fluorescent",
-     "window": "city", "sign": "4 WEST", "back": ["double_doors", "clock", "board"],
+     "window": "city", "sign": "5 EAST", "back": ["double_doors", "clock", "board"],
      "left": ["patient_doors"], "right": ["curtain"], "front": "station_counter"}
 
 kind:   hospital | room | street | beach | car | park

@@ -92,11 +92,20 @@ from engine import clinical
 assert clinical._bp("His blood pressure is 92 over 54.") == "92/54" and clinical._bp("BP 118/76") == "118/76", "wrong numbers on screen"
 assert clinical._bp("ninety-two over fifty-four") == "92/54" and clinical._bp("Check her pressure.") == "---"
 assert clinical._hr("Heart rate is one hundred and twelve beats per minute.") == "112" and clinical._spo2("oxygen saturation is eighty-eight percent") == "88"
+assert clinical.vitals(["Heart rate is only 48. Blood pressure is 92 over 54.", "The monitor shows tall T-waves."]) == ("48", "---", "92/54")
 assert clinical.digits("potassium level of six point eight") == "potassium level of 6.8"
 said = voices.speakable("Sodium 152 mEq/L, 24 mL/hr, 5 mg/kg, BP 92/56 mm Hg")
 assert "152 milliequivalents per liter, 24 milliliters per hour, 5 milligrams per kilogram" in said and "millimeters of mercury" in said, said
 shown = voices.caption_words([(w, 0, 1) for w in said.replace(",", "").split()], "Sodium 152 mEq/L, 24 mL/hr, 5 mg/kg, BP 92/56 mm Hg")
 assert "mEq/L" in [w[0] for w in shown] and "mg/kg" in [w[0] for w in shown], shown
+from engine import moments
+assert moments.pick_moment("How many milliliters does Leo get?") != "oxygen" and moments.pick_moment("He is in septic shock.") != "code_blue"
+assert moments.pick_moment("The train of thought by the restaurant") is None and "heart" not in moments.NAMES
+assert clinical.has_labs("Her potassium is 3.0.") and not clinical.has_labs("Check her labs.")
+_e = episode.Episode.__new__(episode.Episode)
+for cast in (["jordan", "priya", "dr_reyes", "p"], ["p", "a", "b", "c"], ["a", "p", "b"], ["a", "b", "p", "c", "d"]):
+    pos = _e._positions(cast, "hospital", "scene", {"p"})
+    assert len(pos) == len(cast) and all(abs(x - pos["p"][0]) > 500 for c, (x, _) in pos.items() if c != "p"), pos
 OUT = tempfile.mkdtemp(prefix="check_")
 
 class FakeYT:                                          # one playlist fails: the others still get the video, and it is retried

@@ -73,6 +73,14 @@ def _num(text: str, rx: str, default: str) -> str:
 NO = "---"
 
 
+def vitals(lines: list[str]) -> tuple[str, str, str]:
+    """(heart rate, oxygen, blood pressure) as last said in these lines, for the bedside monitor."""
+    out = []
+    for read in (_hr, _spo2, _bp):
+        out.append(next((v for v in map(read, reversed(lines)) if v != NO), NO))
+    return tuple(out)
+
+
 def _n(v: str, normal: int) -> int:
     """A device value as a number (a normal one when nothing was said): for colors and the patient's face."""
     return int(v) if v.isdigit() else normal
@@ -114,6 +122,21 @@ def _m_pain_scale(ctx, t, o):
     _text(ctx, f"Pain {n}/10", 960, 880, 64, DEEP)
 
 
+LABS = [("Sodium", "135-145 mEq/L", "sodium"), ("Potassium", "3.5-5.0 mEq/L", "potassium"), ("Glucose", "70-110 mg/dL", "glucose"),
+        ("Creatinine", "0.6-1.2 mg/dL", "creatinine"), ("Hemoglobin", "12-17 g/dL", "hemoglobin"),
+        ("Platelets", "150-400 K/uL", "platelet"), ("INR", "0.8-1.2", "inr")]
+
+
+def _lab(key: str, text: str) -> str:
+    m = re.search(key + r"[^0-9]{0,25}(\d+(?:\.\d+)?)", text)
+    return m.group(1) if m else NO
+
+
+def has_labs(text: str) -> bool:
+    """The line gives at least one result the lab board can show (an empty board teaches nothing)."""
+    return any(_lab(k, digits(text).lower()) != NO for _, _, k in LABS)
+
+
 def _m_lab_results(ctx, t, o):
     """Lab results on the chart: a table with the abnormal value flagged."""
     ctx.rectangle(0, 0, W, H); paint(ctx, hx("#1b2630"))
@@ -121,15 +144,10 @@ def _m_lab_results(ctx, t, o):
     ctx.rectangle(200, 110, 1520, 90); paint(ctx, TEAL)
     _text(ctx, "LAB RESULTS", 960, 170, 46, hx("#ffffff"))
     text = digits(o.get("text")).lower()
-    rows = [("Sodium", "135-145 mEq/L", "sodium"), ("Potassium", "3.5-5.0 mEq/L", "potassium"),
-            ("Glucose", "70-110 mg/dL", "glucose"), ("Creatinine", "0.6-1.2 mg/dL", "creatinine"),
-            ("Hemoglobin", "12-17 g/dL", "hemoglobin"), ("Platelets", "150-400 K/uL", "platelet"),
-            ("INR", "0.8-1.2", "inr")]
-    for i, (name, ref, key) in enumerate(rows):
-        m = re.search(key + r"[^0-9]{0,25}(\d+(?:\.\d+)?)", text)
-        val = m.group(1) if m else NO                 # only results that are said; flagged when really out of range
+    for i, (name, ref, key) in enumerate(LABS):
+        val = _lab(key, text)                 # only results that are said; flagged when really out of range
         low, high = map(float, re.match(r"([\d.]+)-([\d.]+)", ref).groups())
-        flag = bool(m) and not low <= float(val) <= high
+        flag = val != NO and not low <= float(val) <= high
         y = 260 + i * 95
         if flag and int(t * 2) % 2 == 0:
             ctx.rectangle(220, y - 10, 1480, 86); paint(ctx, CORAL[:3] + (0.18,))
@@ -223,7 +241,7 @@ CLINICAL = {
     'ambulance_bay': ('a patient arriving by ambulance through the ER doors', 'ambulance|paramedic|ems\\b|brought in by|rolls? in', 'siren'),
     'newborn': ('a newborn swaddled in the bassinet', 'newborn|neonate|baby|infant|apgar', ''),
     'fetal_monitor': ('the fetal heart rate and contraction tracing', 'fetal heart|fhr|contraction|decel|tracing|toco', 'heartbeat'),
-    'child_bed': ('a child in a pediatric bed with a teddy bear', '\\bchild\\b|toddler|\\bkid\\b|pediatric patient|\\bboy\\b|\\bgirl\\b|year-old', ''),
+    'child_bed': ('a child in a pediatric bed with a teddy bear', '\\bchild\\b|toddler|\\bkid\\b|pediatric patient|\\bboy\\b|\\bgirl\\b|(?<![\\w-])(?:[1-9]|1[0-2]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)-year-old', ''),
     'therapeutic_talk': ('a calm room with two chairs at an angle (therapeutic talk)', 'therapeutic|sit with|open-ended|active listening|de-?escalat', ''),
     'home_visit': ('a home health visit and the safety scan', 'home (health|visit)|in (his|her) home|living room|throw rug', ''),
     'sbar': ('an SBAR card: situation, background, assessment, recommendation', '\\bsbar\\b|call the (doctor|provider)|hand-?off|report to', 'phone_ring'),
@@ -369,7 +387,7 @@ def patient_spec(seed: int, child: bool = False, elder: bool = False, male: bool
             "skin": r.choice(PATIENT_SKINS), "hair": hair,
             "hair_color": r.choice(["#d9d9d9", "#bfbfbf", "#efefef", "#a6a6a6"]) if elder else r.choice(["#1d120c", "#3b2416", "#6b4a2b", "#2a1a12"]),
             "outfit": "gown", "top": r.choice(GOWN), "bottom": r.choice(["#7d93a8", "#8a9a8c", "#9087a6", "#6f8597"]),
-            "shoes": "#f2d35a", "shoe_kind": "socks", "extras": ["glasses"] if elder and r.random() < 0.6 else []}
+            "shoes": "#f2d35a", "shoe_kind": "socks", "extras": ["glasses"] if elder and r.random() < 0.6 else [], "child": child}
 
 
 def _puppet_sh(spec):
@@ -390,6 +408,14 @@ def _sick_look(name: str, text: str) -> tuple[str, bool]:
     if re.search(r"pain|hurts|chest pain", text, re.I):
         return "sad", False
     return "neutral", False
+
+
+CHILD_SIZE = 0.7                  # a child next to an adult
+
+
+def bed_height(spec) -> int:
+    """How tall a patient in bed is drawn: a child is clearly smaller than the adults."""
+    return int(840 * CHILD_SIZE) if spec.get("child") else 840
 
 
 def _patient_in_bed(spec, t, expr="neutral", height=840, mouth=0, look=None):
@@ -775,7 +801,8 @@ def compose(name: str, t: float, opts: dict, bg: np.ndarray, nurse: dict) -> np.
     hand_pt = None
     if pmode == "bed":
         _alpha_paste(f, _bed_back(), 0, 0)
-        body, hip_y, hands = _patient_in_bed(opts.get("patient") or patient_spec(seed, elder=opts.get("elder") or set_id in ELDER_SETS), t, expr)
+        body, hip_y, hands = _patient_in_bed(opts.get("patient") or patient_spec(seed, elder=opts.get("elder") or set_id in ELDER_SETS), t, expr,
+                                               bed_height(opts.get("patient") or {}))
         ox = BED_X - _dw(body) / 2
         oy = BED_TOP + 70 - hip_y                          # hips on the mattress, back against the raised head
         _alpha_paste(f, body, ox, oy)
@@ -809,7 +836,7 @@ def compose(name: str, t: float, opts: dict, bg: np.ndarray, nurse: dict) -> np.
         nx = px + 330
     elif pmode in ("stand", "child"):
         img, an = _person(opts.get("patient") or patient_spec(seed, pmode == "child", opts.get("elder") or set_id in ELDER_SETS), "stand", expr, 0, (t % 4.3) < 0.14, 1.0,
-                                 560 if pmode == "child" else 800)
+                                 560 if pmode == "child" or (opts.get("patient") or {}).get("child") else 800)
         px = 700
         _alpha_paste(f, img, px - an["feet"][0], 1050 - an["feet"][1])
         target = (px, 1050 - an["feet"][1] + _dh(img) * 0.35)
@@ -860,6 +887,6 @@ register(moments)
 def patient_in_scene(frame, spec, x: int, t: float, expr: str, mouth: int, look: float) -> None:
     """A patient who is part of a scene, sitting up in their bed at x (bed, patient, footboard), talking if mouth > 0."""
     _alpha_paste(frame, _bed_back(x), 0, 0)
-    body, hip_y, _ = _patient_in_bed(spec, t, expr, 840, mouth, look)
+    body, hip_y, _ = _patient_in_bed(spec, t, expr, bed_height(spec), mouth, look)
     _alpha_paste(frame, body, x - _dw(body) / 2, BED_TOP + 70 - hip_y)
     _alpha_paste(frame, _bed_front(x), 0, 0)

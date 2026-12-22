@@ -510,13 +510,18 @@ class Episode:
         mom = ln.get("moment") if ln.get("moment") in moments.MOMENTS else None
         if str(ln.get("moment") or "").startswith("pic:") and ln["moment"][4:] in (self.b.get("pictures") or {}):
             mom = ln["moment"]                     # a picture the bot designed itself
+        if mom in moments.NOT_FOR_STUDY or (mom == "lab_results" and not clinical.has_labs(ln["text"])) or (
+                mom == "patient_bed" and block.get("kind") == "scene"):
+            mom = None
         if ln["who"] == NARRATOR and not ln.get("no_moment"):
             if not mom and not (isinstance(ln.get("show"), dict) and ln["show"].get("set") in self.sets):
                 mom = moments.pick_moment(ln["text"])
+                if (mom == "lab_results" and not clinical.has_labs(ln["text"])) or (mom == "patient_bed" and block.get("kind") == "scene"):
+                    mom = None                         # nothing to show on the board / the patient is already on screen
             if not mom:
                 ev["show_set"], ev["show_chars"] = self._show_for(ln, block)
+        ev["moment"] = mom                             # None: the scene itself stays on screen
         if mom:
-            ev["moment"] = mom
             snd = (self.b["pictures"][mom[4:]]["spec"].get("sound") if mom.startswith("pic:") else moments.sound_for(mom))
             if not ln.get("sfx") and snd:
                 self.audio_parts.append((max(0.0, start - 0.1), sound.sfx(snd, len(self.events)), 0.55))
@@ -706,8 +711,9 @@ class Episode:
                 continue
             x, feet = pos[c]
             if c in bedded:
-                top = clinical.BED_TOP + 70 - ((puppet.OY + 600) * 0.84 - 15) + (puppet.OY - 30) * 0.84
-                size, x = 0.84 * 300, min(max(x, 520), W - 520)
+                k = clinical.bed_height(self.chars[c]["spec"]) / 1000
+                top = clinical.BED_TOP + 70 - ((puppet.OY + 600) * k - 15) + (puppet.OY - 30) * k
+                size, x = k * 300, min(max(x, 520), W - 520)
             else:
                 top, size = feet - CHAR_H * 0.98, CHAR_H * 0.27
             x0, x1 = M[0, 0] * (x - size / 2) + M[0, 2], M[0, 0] * (x + size / 2) + M[0, 2]
@@ -737,8 +743,25 @@ class Episode:
             return set()
         return {c for c in b.get("chars", []) if self.chars.get(c, {}).get("guest")}
 
-    def _positions(self, chars, kind, block_kind=""):
+    def _positions(self, chars, kind, block_kind="", bedded=()):
+        """Where everyone stands. OWNER RULE: nobody who speaks is hidden - with a patient in bed, the others stand in the
+        free space beside the bed, in the writer's left-to-right order."""
         n = len(chars)
+        bed = next((c for c in chars if c in bedded), None)
+        if bed and n > 1:
+            i = chars.index(bed)
+            left, right = chars[:i], chars[i + 1:]
+            if len(left) > 2 or len(right) > 2 or not left or not right:      # the bed goes to one side
+                on_left = len(right) >= len(left)
+                x, others = (520, left + right) if on_left else (W - 520, left + right)
+                m = len(others)
+                edge = 250 if m < 3 else 170                     # clear of the screen edge, also when the camera moves in
+                a, z = (1060, W - edge) if on_left else (edge, W - 1060)
+                xs = [(a + z) / 2] if m == 1 else [a + (z - a) * j / (m - 1) for j in range(m)]
+                return {bed: (x, 1060)} | {c: (int(p), 1060) for c, p in zip(others, xs)}
+            side = {1: [310], 2: [185, 440]}
+            return ({bed: (W // 2, 1060)} | {c: (p, 1060) for c, p in zip(left, side[len(left)])}
+                    | {c: (W - p, 1060) for c, p in zip(right, reversed(side[len(right)]))})
         xs = {1: [0.5], 2: [0.33, 0.67], 3: [0.22, 0.5, 0.78], 4: [0.16, 0.39, 0.61, 0.84],
               5: [0.11, 0.305, 0.5, 0.695, 0.89]}.get(n, [])
         if block_kind == "teach" and n == 1:
@@ -790,6 +813,10 @@ class Episode:
                 "skin": moments.SKINS[k % len(moments.SKINS)] if ln["moment"] in ("patient_bed", "iv_drip", "stretcher") else host.get("skin", "#6b4128"),
                 "scrubs": host.get("top", "#5b8fd6"), "text": ln["text"] if ln.get("who") != NARRATOR else "",
                 "caller": ln.get("caller"), "seed": k, "hospital": (self.hospital or "").upper()}
+        sick = self.chars.get(b.get("patient"), {}).get("spec")
+        if sick and ln["moment"] in ("patient_bed", "iv_drip", "stretcher"):
+            opts["skin"] = sick["skin"]                         # the arm with the IV is this patient's arm
+        opts["vitals"] = clinical.vitals([e["text"] for e in self.events if e.get("block") is b and e.get("text") and e["start"] <= ln["start"]])
         lt = max(0.0, t - ln["start"] + 0.2)
         if ln["moment"] in clinical.SCENES or ln["moment"] in clinical.BOARDS:
             # OWNER RULE: real hospital, whole people - the case's own nurse and patient in the show's set
@@ -885,7 +912,7 @@ class Episode:
         cam_target = None
         live = bool(b.get("live")) and b["set"] in self.sets
         if live:
-            pos = self._positions(b["chars"], self.sets[b["set"]]["spec"].get("kind"), b["kind"])
+            pos = self._positions(b["chars"], self.sets[b["set"]]["spec"].get("kind"), b["kind"], bedded)
             state = (ln or {}).get("state") or {c: ("neutral", "stand") for c in b["chars"]}
             for idx, c in enumerate(b["chars"]):
                 if c not in self.chars or c not in pos:
@@ -907,7 +934,8 @@ class Episode:
                 blink = ((t + idx * 1.3) % 3.7) < 0.13
                 tx = pos.get(speaker, (W / 2, 0))[0] if speaker and speaker != c and speaker in pos else W / 2
                 look = max(-1.0, min(1.0, (tx - x) / 500))
-                img, an = person(self.chars[c]["spec"], pose, expr, mouth, blink, look, CHAR_H, scale_of(f))
+                img, an = person(self.chars[c]["spec"], pose, expr, mouth, blink, look,
+                                 CHAR_H * (clinical.CHILD_SIZE if self.chars[c]["spec"].get("child") else 1), scale_of(f))
                 bob = math.sin(t * (7 if talking else 1.6) + idx) * (5 if talking else 2.5)
                 enter = max(0.0, 1 - lt / 0.35) if lt < 0.35 else 0
                 someone_else = speaker and speaker != NARRATOR and speaker != c and speaker in pos
@@ -998,7 +1026,7 @@ class Episode:
                 self._subtitle(f, ln, t)
             elif live:
                 c = self.chars[ln["who"]]
-                pos = self._positions(b["chars"], self.sets[b["set"]]["spec"].get("kind"), b["kind"])
+                pos = self._positions(b["chars"], self.sets[b["set"]]["spec"].get("kind"), b["kind"], self._bedded(b))
                 x, feet = pos.get(ln["who"], (W // 2, 1060))
                 head_top = feet - CHAR_H * 0.98
                 mx = M[0, 0] * x + M[0, 2]
@@ -1012,11 +1040,12 @@ class Episode:
                                       int(mx - bx - iw / 2), False)
                 by = max(my - tip[1] - 30, 70)
                 if ln["who"] in self._bedded(b):       # patient in bed: bubble beside the head, tail pointing at the mouth
+                    bk = clinical.bed_height(c["spec"]) / 1000
                     right = mx + 120 + iw < W - 20
                     img, tip = bubble(text, shown, ln.get("style", "say"), _tag(c["name"]), c.get("color", "#b3202b"),
                                       int((-1 if right else 1) * (iw / 2 - 70)), False)
                     iw, ih = dims(img)
-                    tx, ty = mx + (70 if right else -70), clinical.BED_TOP + 70 - int((puppet.OY + 600) * 0.84) + 250
+                    tx, ty = mx + (70 if right else -70), clinical.BED_TOP + 70 - int((puppet.OY + 600) * bk) + int(298 * bk)
                     bx, by = tx - tip[0], max(10, ty - tip[1])
                 bx, by = self._clear_faces(b, pos, M, bx, by, iw, ih, mx)
                 paste(f, img, bx, by)

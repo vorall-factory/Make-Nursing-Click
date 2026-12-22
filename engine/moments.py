@@ -41,7 +41,7 @@ MOMENTS = {
                       r"alarm|flatline|crash(ed|ing)|desat|dropping|plummet|arrest|no pulse|v-?fib|going down",
                       "monitor_alarm"),
     "code_blue":     ("a hospital hallway with red flashing lights and a crash cart rushing",
-                      r"code blue|rapid response|crash cart|code team|chest compressions|CPR|shock|defib|paddles",
+                      r"code blue|rapid response|crash cart|code team|chest compressions|CPR|defib",
                       "code_alarm"),
     "stretcher":     ("a patient on a stretcher being rushed down a hallway",
                       r"stretcher|gurney|rushed (in|down)|wheeled|transport(ed)?|brought in|ER doors|trauma bay",
@@ -101,7 +101,10 @@ MOMENTS = {
                       r"\bkiss(ed)?\b|held hands|hug(ged)?|romantic|fell for|in love|butterflies|chemistry",
                       "kiss"),
 }
-NAMES = list(MOMENTS)
+# Drama pictures from the older shows: this study channel never uses them, whoever asks (writer or word search).
+NOT_FOR_STUDY = {"driving", "car_inside", "subway", "coffee", "sleeping", "rain_street", "elevator", "restaurant", "heart",
+                 "hospital_outside", "phone_text"}
+NAMES = [m for m in MOMENTS if m not in NOT_FOR_STUDY]
 
 
 # when both match, the more specific / more active picture wins
@@ -116,7 +119,9 @@ def pick_moment(text: str) -> str | None:
     Action beats background (driving beats 'hours later'), specific beats general (an alarm beats a monitor)."""
     found = {}
     for name, (_, rx, _) in MOMENTS.items():
-        m = re.search(rx, text, re.I)
+        if name in NOT_FOR_STUDY:
+            continue
+        m = re.search(rf"\b(?:{rx})", text, re.I)            # from the start of a word: "milliliters" is not "liters"
         if m:
             found[name] = m.start()
     for winner, losers in _BEATS.items():
@@ -206,9 +211,9 @@ def _text(ctx, s, x, y, size, col, bold=True, center=True, maxw=None):
     ctx.new_path()                                          # or the next circle drawn gets a stray line from the text
 
 
-def _ecg(ctx, x0, y0, w, h, t, col, speed=380, flat=False, fast=False):
-    """A heartbeat trace that scrolls left; the newest point glows."""
-    period = 0.55 if fast else 0.95
+def _ecg(ctx, x0, y0, w, h, t, col, speed=380, flat=False, fast=False, hr=None):
+    """A heartbeat trace that scrolls left; the newest point glows. hr: the heart rate said, so slow looks slow."""
+    period = 60 / min(180, max(30, hr)) if hr else (0.55 if fast else 0.95)
     ctx.new_path()
     pts = []
     for i in range(0, int(w), 4):
@@ -229,19 +234,21 @@ def _ecg(ctx, x0, y0, w, h, t, col, speed=380, flat=False, fast=False):
     ctx.arc(px, py, 9, 0, 6.3); paint(ctx, hx("#ffffff", 0.9))
 
 
-def _monitor(ctx, x, y, w, h, t, alarm=False):
+def _monitor(ctx, x, y, w, h, t, alarm=False, vitals=None):
+    """OWNER RULE - accuracy: vitals = (heart rate, oxygen, blood pressure) as said in the scene; what was not said is "---"."""
+    hr, sat, bp = vitals or ("---",) * 3
     ctx.rectangle(x, y, w, h); paint(ctx, hx("#2b2f36"), INK, 5)
     ctx.rectangle(x + 16, y + 16, w - 32, h - 32); paint(ctx, hx("#06120d"))
     flash = alarm and (t * 2.5) % 1 < 0.5
     if flash:
         ctx.rectangle(x + 16, y + 16, w - 32, h - 32); paint(ctx, hx("#ff2020", 0.35))
-    _ecg(ctx, x + 26, y + 30, w * 0.62, h * 0.42, t, hx("#ff5050" if alarm else "#3dff7a"), flat=False, fast=alarm)
+    _ecg(ctx, x + 26, y + 30, w * 0.62, h * 0.42, t, hx("#ff5050" if alarm else "#3dff7a"), flat=False, fast=alarm, hr=int(hr) if hr.isdigit() else None)
     sp = h * 0.18
-    _text(ctx, ("148" if alarm else "78"), x + w * 0.84, y + h * 0.33, sp * 1.4, hx("#ff5050" if alarm else "#3dff7a"))
+    _text(ctx, hr, x + w * 0.84, y + h * 0.33, sp * 1.4, hx("#ff5050" if alarm else "#3dff7a"))
     _text(ctx, "HR", x + w * 0.84, y + h * 0.12 + 10, sp * 0.5, hx("#9fe8b5"))
-    _text(ctx, ("82%" if alarm else "98%"), x + w * 0.84, y + h * 0.62, sp * 1.1, hx("#5fd0ff"))
+    _text(ctx, sat + "%" if sat.isdigit() else sat, x + w * 0.84, y + h * 0.62, sp * 1.1, hx("#5fd0ff"))
     _text(ctx, "SpO2", x + w * 0.84, y + h * 0.45, sp * 0.45, hx("#9fd8ff"))
-    _text(ctx, ("86/50" if alarm else "122/78"), x + w * 0.33, y + h * 0.86, sp * 0.9, hx("#ffd84d"))
+    _text(ctx, bp, x + w * 0.33, y + h * 0.86, sp * 0.9, hx("#ffd84d"))
 
 
 def _iv_pole(ctx, x, top, bottom, t, drip=True):
@@ -373,7 +380,7 @@ def _m_patient_bed(ctx, t, o):
     ctx.rectangle(80, 120, 240, 560); paint(ctx, hx("#e9eef2", 0.85), INK, 3)                 # privacy curtain
     for k in range(6):
         ctx.new_path(); ctx.move_to(100 + k * 40, 130); ctx.line_to(100 + k * 40, 670); stroke(ctx, hx("#c7d0d8"), 3)
-    _monitor(ctx, 1290, 520, 340, 240, t)
+    _monitor(ctx, 1290, 520, 340, 240, t, vitals=o.get("vitals"))
     hand = _bed(ctx, 420, 560, 760, o["skin"], t=t)
     tube = _iv_pole(ctx, 1220, 300, 900, t)
     smooth(ctx, [tube, (tube[0] - 40, tube[1] + 220), (hand[0] + 160, hand[1] - 120), hand], close=False, t=0.4)
@@ -406,7 +413,7 @@ def _m_iv_drip(ctx, t, o):
 
 def _m_heart_monitor(ctx, t, o, alarm=False):
     ctx.rectangle(0, 0, W, H); paint(ctx, hx("#141a20"))
-    _monitor(ctx, 160, 110, 1600, 860, t, alarm=alarm)
+    _monitor(ctx, 160, 110, 1600, 860, t, alarm=alarm, vitals=o.get("vitals"))
     if alarm and (t * 2.5) % 1 < 0.5:
         ctx.rectangle(0, 0, W, H); ctx.set_source_rgba(1, 0, 0, 0.12); ctx.fill()
 
@@ -621,7 +628,7 @@ def _m_charting(ctx, t, o):
     ctx.rectangle(360, 80, 1200, 720); paint(ctx, hx("#2b2f36"), INK, 6)
     ctx.rectangle(390, 110, 1140, 660); paint(ctx, hx("#f7f9fc"))
     ctx.rectangle(390, 110, 1140, 70); paint(ctx, hx("#2a5d7c"))
-    _text(ctx, "PATIENT CHART  ·  4 WEST", 960, 158, 36, hx("#ffffff"))
+    _text(ctx, "PATIENT CHART  ·  5 EAST", 960, 158, 36, hx("#ffffff"))
     rows = ["Vitals", "Medications", "Nursing notes", "Orders", "Allergies"]
     for k, r in enumerate(rows):
         ctx.rectangle(420, 210 + k * 105, 1080, 82); paint(ctx, hx("#eef3f8"), hx("#c9d4de"), 2)
@@ -668,7 +675,7 @@ def _m_coffee(ctx, t, o):
     smooth(ctx, [(760, 520), (1060, 520), (1040, 880), (780, 880)], t=0.15); paint(ctx, hx("#ffffff"), INK, 6)  # mug
     ctx.new_path(); ctx.arc(1080, 680, 70, -1.2, 1.2); stroke(ctx, INK, 20)
     ellipse(ctx, 910, 525, 150, 26); paint(ctx, hx("#4a2c17"), INK, 4)
-    _text(ctx, "4 WEST", 910, 720, 46, hx("#b3202b"))
+    _text(ctx, "5 EAST", 910, 720, 46, hx("#b3202b"))
     for k in range(3):                                                                         # steam
         ph = (t * 0.6 + k / 3) % 1
         x0 = 860 + k * 50
