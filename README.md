@@ -17,17 +17,25 @@ Maternal-Newborn, Pediatrics, Mental Health, Community & Public Health, EBP/Rese
 
 **Comments:** Mon / Wed / Fri, up to 15 replies; personal health questions are flagged to the owner, never answered.
 
+**Website library (4th video a day):** one members' study day on one program topic (~12 min, 2 cases, ending with
+"Marsha's key points"), uploaded **unlisted** with no Short, added to the unlisted *Website Videos* playlist and the
+unlisted website playlist of its course. A copy of the video and that day's practice-question PDF (12 NCLEX-style
+questions, reviewed, answer key with rationales) go to Drive: `Make Nursing Click / Website Videos / <course>`.
+Own topic order and own state file (`website_state.json`), so the public schedule and story are never touched.
+Workflow: *Make Nursing Click website study day* (3:23 AM New York, backup 10:23 AM).
+
 ## Files
 - `engine/lesson.py` — classes, cast (nurses + doctors), rules, planner, case writer, clinical reviewer
 - `engine/episode.py` — timeline, cards, quiz countdowns, Your-call pauses, thumbnail, Shorts
 - `engine/clinical.py` — clinical pictures; `engine/puppet.py` — characters (Nurse Marsha); `engine/sets.py` — locations
-- `engine/main.py` — the run: slot, write, review, render, upload, playlists, Short, email
+- `engine/main.py` — the run: slot, write, review, render, upload, playlists, Short, email; `--website` study day
+- `engine/practice.py` — the website practice-question PDF (written, reviewed, built)
 - `engine/comments.py`, `engine/watchdog.py` — replies and the safety checks
 
 ## Secrets (Settings → Secrets and variables → Actions) — the owner pastes the values
 `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DRIVE_REFRESH_TOKEN`, `YT_REFRESH_TOKEN`
 
 ## Runs
-`python -m engine.main --dry-run --seconds 90` (test, no upload) · `--check` (logins) · `--publish-now`
+`python -m engine.main --dry-run --seconds 90` (test, no upload) · `--check` (logins) · `--publish-now` · `--website` (members' study day; add `--dry-run` to test)
 
 Lessons are created with AI tools for study purposes only. NCLEX® is a registered trademark of NCSBN; not affiliated.

@@ -258,11 +258,18 @@ def _all_sets() -> list[dict]:
     return KNOWN_SETS or FIXED_SETS
 
 
-def plan(model: str, minutes: float, done_topics: list[str], focus: tuple[str, str], story: list | None = None) -> dict:
-    """Outline today's lesson around the program topic in `focus` (course key, topic)."""
+WEBSITE_RULE = """MEMBERS' STUDY DAY (website video, owner rule): this video is one focused topic, start to finish, for paying
+members. Every case is about the program topic itself (no side topics, one class only), the cases build from the basics
+to a harder judgment, and there is no continuing-story teaser."""
+
+
+def plan(model: str, minutes: float, done_topics: list[str], focus: tuple[str, str], story: list | None = None,
+         website: bool = False) -> dict:
+    """Outline today's lesson around the program topic in `focus` (course key, topic).
+    website=True: a members' study day - one class, the topic only, no story thread."""
     rnd = random.Random()
     key, topic = focus
-    keys = [key] + rnd.sample([k for k in CLASSES if k != key], 2)
+    keys = [key] if website else [key] + rnd.sample([k for k in CLASSES if k != key], 2)
     seeds = {k: CLASSES[k][1][:8] for k in keys}
     n_cases = 3                                   # fewer, richer cases: real ongoing situations with patient dialogue
     prompt = f"""You plan one episode of "Make Nursing Click" ({minutes:.0f} minutes, about {int(minutes * WPM)} spoken words).
@@ -275,6 +282,7 @@ RECENT LESSONS (use new angles): {done_topics[-30:]}
 THE STORY SO FAR on the unit (continue a thread when it fits the topic - a returning patient, a nurse's storyline): {_j((story or [])[-6:])}
 
 TODAY'S PROGRAM TOPIC (required): "{topic}" from {CLASSES[key][0]}. Build the whole lesson around it.
+{WEBSITE_RULE if website else ""}
 Include an ER triage or nursing home case whenever the topic allows. An episode may mix 1-3 classes when the topic truly
 spans them (e.g. heart failure: patho + pharm + med-surg). Then outline {n_cases} realistic cases on the unit.
 Return JSON:
@@ -298,6 +306,8 @@ Return JSON:
   "teaser": "one sentence teasing what happens next on the unit (an open thread for a later episode)"}}
 Each case has 1-3 steps (a step can be later the same shift or the next shift)."""
     out = _ask(prompt, model, 1.0)
+    if website:
+        out["classes"], out["teaser"] = [key], ""
     out["classes"] = [c for c in out.get("classes", []) if c in CLASSES][:3] or [key]
     if out["classes"][0] != key:
         out["classes"] = [key] + [c for c in out["classes"] if c != key][:2]
@@ -485,7 +495,18 @@ If something cannot be made accurate, delete it from the case."""
     return bool(out.get("ok")), fixed or written, issues
 
 
-def write_recap(pl: dict, model: str) -> list[dict]:
+def write_recap(pl: dict, model: str, website: bool = False) -> list[dict]:
+    if website:                                   # members' study day: "Marsha's key points" to rewatch before the exam
+        prompt = f"""Write "Marsha's key points" closing a members' study day on {pl['topic']} (about 170-220 words,
+7-9 lines, who="{MARSHA}").
+{RULES}
+She says these are the key points to remember for the exam, then gives 4-6 short numbered points ("Key point one: ...")
+covering how to think like a nurse about {pl['topic']}: {_j(pl.get('recap_points', []))}
+End warmly: download today's practice set, log your score in the tracker, and see them tomorrow. No medical advice.
+{LINE_SHAPE}
+Return JSON: {{"lines": [...]}}"""
+        out = _ask(prompt, model, 0.7, "lines")
+        return [ln for ln in out.get("lines", []) if isinstance(ln, dict) and str(ln.get("text", "")).strip()]
     prompt = f"""Write Nurse Marsha's closing for "{pl['title']}" (about 120-160 words, 5-7 lines, who="{MARSHA}").
 {RULES}
 She sums up how to THINK LIKE A NURSE about {pl['topic']}: {_j(pl.get('recap_points', []))}
@@ -510,13 +531,14 @@ Return JSON: {{"title": "max 90 chars, searchable (what students type) + curiosi
 
 
 def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bible: dict | None = None,
-                 story: list | None = None) -> dict:
+                 story: list | None = None, website: bool = False) -> dict:
     """The whole episode script. Raises if fewer than 2 cases survive the clinical review.
-    New locations a case needs are added to bible["sets"] so later lessons (and the renderer) have them."""
+    New locations a case needs are added to bible["sets"] so later lessons (and the renderer) have them.
+    website=True: a members' study day (one topic, the first 2 cases that clear review, Marsha's key points)."""
     KNOWN_SETS[:] = list((bible or {}).get("sets") or FIXED_SETS)
     focus = curriculum.next_topic(done_topics)
     print(f"[lesson] program topic: {focus[1]} ({CLASSES[focus[0]][0]}) - {curriculum.coverage(done_topics)}")
-    pl = plan(model, minutes, done_topics, focus, story)
+    pl = plan(model, minutes, done_topics, focus, None if website else story, website)
     if bible is not None:
         bible["sets"] = list(KNOWN_SETS)
     print(f"[lesson] Ep{n}: \"{pl['title']}\" ({pl['topic']}; {', '.join(pl['classes'])}), {len(pl['cases'])} cases planned")
@@ -525,6 +547,8 @@ def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bib
         ln["who"] = MARSHA if ln["who"] != NARRATOR else NARRATOR
     cases, review_log = [], []
     for k, case in enumerate(pl["cases"]):
+        if website and len(cases) == 2:                       # 2 cases fit the ~12-minute members' video
+            break
         written = write_case(pl, case, k, model)
         if not written["scenes"] or not written["questions"]:
             written = write_case(pl, case, k, model)          # one more try for an empty answer
@@ -541,14 +565,15 @@ def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bib
             print(f"[lesson] case '{written['title']}' dropped by the clinical review: {issues[:3]}")
     if len(cases) < 2:
         raise RuntimeError("fewer than 2 cases passed the clinical review - writing a new episode")
-    recap = [x for x in (_clean_line(l, {MARSHA}) for l in write_recap(pl, model)) if x]
+    recap = [x for x in (_clean_line(l, {MARSHA}) for l in write_recap(pl, model, website)) if x]
     meta = youtube_meta(pl, model)
     script = {"n": n, "title": pl["title"], "topic": pl["topic"], "classes": pl["classes"],
               "think_like_a_nurse": pl.get("think_like_a_nurse", ""), "intro": intro, "cases": cases, "recap": recap,
               "youtube": meta, "review": review_log, "curriculum_topic": pl["curriculum_topic"], "format": FORMAT,
               "client_need": pl.get("client_need", ""), "story_note": str(pl.get("story_note") or "")[:300],
               "teaser": str(pl.get("teaser") or "")[:200],
-              "guests": [c["patient_char"] for c in cases if c.get("patient_char")]}
+              "guests": [c["patient_char"] for c in cases if c.get("patient_char")], "website": website,
+              "course": focus[0]}
     script["scenes"] = [sc for c in cases for sc in c["scenes"]]   # flat list (thumbnail, history, pictures)
     words = sum(len(l["text"].split()) for l in intro + recap) + sum(
         len(l["text"].split()) for c in cases for sc in c["scenes"] for l in sc["lines"]) + sum(

@@ -1,0 +1,68 @@
+name: Make Nursing Click website study day
+
+# OWNER RULE: one members' study day a day (unlisted video + practice PDF), filed by course for the website library.
+# The second run is a backup: if today's study day already exists it does nothing.
+on:
+  schedule:
+    - cron: "23 8 * * *"      # 3:23 AM New York (winter)
+    - cron: "23 15 * * *"     # 10:23 AM backup
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = render a preview with its PDF (no upload) · normal = make today's study day"
+        type: choice
+        options: [test, normal]
+        default: test
+      seconds:
+        description: "Test only: render just the first N seconds (empty = whole video)"
+        default: ""
+      rewrite:
+        description: "Ignore the saved draft and write this study day again"
+        type: boolean
+        default: false
+
+concurrency:
+  group: website
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    env:
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/huggingface
+          key: kokoro-82m-v1
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg libcairo2 fonts-inter > /dev/null
+          pip install -q "torch<2.10" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements.txt
+          pip uninstall -y -q spacy-curated-transformers curated-transformers curated-tokenizers || true
+      - name: Make the study day
+        run: |
+          MODE="${{ inputs.mode }}"
+          [ -z "$MODE" ] && MODE=normal
+          ARGS=""
+          [ "$MODE" = "test" ] && ARGS="--dry-run"
+          [ -n "${{ inputs.seconds }}" ] && ARGS="$ARGS --seconds ${{ inputs.seconds }}"
+          [ "${{ inputs.rewrite }}" = "true" ] && ARGS="$ARGS --rewrite"
+          python -m engine.main --website $ARGS
+      - uses: actions/upload-artifact@v6
+        if: ${{ inputs.mode == 'test' }}
+        with:
+          name: website-preview
+          path: out/

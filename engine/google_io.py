@@ -78,6 +78,24 @@ class Drive:
         return json.loads(data)
 
 
+    def upload_file(self, folder_id: str, path: str, name: str, mime: str) -> str:
+        """Upload a file (a video, a PDF) into a folder; a file with the same name there is replaced."""
+        media = MediaFileUpload(path, mimetype=mime, chunksize=64 * 1024 * 1024, resumable=True)
+        safe = name.replace("'", "")
+        r = self.svc.files().list(q=f"name = '{safe}' and '{folder_id}' in parents and trashed = false",
+                                  fields="files(id)", supportsAllDrives=True,
+                                  includeItemsFromAllDrives=True).execute(num_retries=3)
+        if r["files"]:
+            req = self.svc.files().update(fileId=r["files"][0]["id"], media_body=media, fields="id",
+                                          supportsAllDrives=True)
+        else:
+            req = self.svc.files().create(body={"name": safe, "parents": [folder_id]}, media_body=media,
+                                          fields="id", supportsAllDrives=True)
+        resp = None
+        while resp is None:
+            _, resp = req.next_chunk(num_retries=5)
+        return resp["id"]
+
     def delete(self, file_id: str):
         self.svc.files().delete(fileId=file_id, supportsAllDrives=True).execute(num_retries=3)
 
@@ -188,14 +206,15 @@ class YouTube:
         return out
 
 
-    def upload(self, path: str, meta: dict, publish_at_iso: str, category_id: str = "10",
+    def upload(self, path: str, meta: dict, publish_at_iso: str | None, category_id: str = "10",
                ai_disclosure: bool = False, notify: bool = True) -> str:
+        """publish_at_iso: scheduled public video. None: an UNLISTED video (website library), live at once."""
         meta = safe_meta(meta)                     # YouTube rejects < > and over-long titles
+        status = {"privacyStatus": "private", "publishAt": publish_at_iso} if publish_at_iso else {"privacyStatus": "unlisted"}
         body = {
             "snippet": {"title": meta["title"], "description": meta["description"],
                         "tags": meta["tags"], "categoryId": category_id},
-            "status": {"privacyStatus": "private", "publishAt": publish_at_iso,
-                       "selfDeclaredMadeForKids": False, "containsSyntheticMedia": ai_disclosure},
+            "status": status | {"selfDeclaredMadeForKids": False, "containsSyntheticMedia": ai_disclosure},
         }
         media = MediaFileUpload(path, chunksize=64 * 1024 * 1024, resumable=True, mimetype="video/mp4")
         req = self.svc.videos().insert(part="snippet,status", body=body, media_body=media,
@@ -213,8 +232,8 @@ class YouTube:
             "playlistId": playlist_id, "resourceId": {"kind": "youtube#video", "videoId": video_id}}}).execute(num_retries=3)
 
 
-    def ensure_playlist(self, title: str, description: str = "") -> str:
-        """Find a playlist on the channel by title, or create it (public)."""
+    def ensure_playlist(self, title: str, description: str = "", privacy: str = "public") -> str:
+        """Find a playlist on the channel by title, or create it (public; website playlists are unlisted)."""
         token = None
         while True:
             r = self.svc.playlists().list(part="snippet", mine=True, maxResults=50, pageToken=token).execute(num_retries=3)
@@ -226,6 +245,6 @@ class YouTube:
                 break
         return self.svc.playlists().insert(part="snippet,status", body={
             "snippet": {"title": title, "description": description},
-            "status": {"privacyStatus": "public"}}).execute(num_retries=3)["id"]
+            "status": {"privacyStatus": privacy}}).execute(num_retries=3)["id"]
 
 

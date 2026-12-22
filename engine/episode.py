@@ -453,13 +453,16 @@ class Episode:
                     if q.get("after_scene", 0) == i or (i == len(case["scenes"]) - 1 and q.get("after_scene", 0) > i):
                         self._question(q, k, j, case.get("class"), sc.get("set"), case.get("nurse"))
         # 4. recap
-        b = self._block("teach", teach, "day", host, card=("Think like a nurse", ""), live=True, ambience="quiet")
+        b = self._block("teach", teach, "day", host, card=("Marsha's key points" if s.get("website") else "Think like a nurse", ""),
+                        live=True, ambience="quiet")
         self.audio_parts.append((self.t, sound.sfx("whoosh", 8), 0.45))
         self.t += 2.2
         self._say_all(s.get("recap", []), b, host)
         self._close(b)
         # 5. end card
-        b = self._block("end", teach, "day", card=("Subscribe", "Make Nursing Click · study nursing without the pain"))
+        card = (("Study day done", "Download today's practice set and log your score") if s.get("website")
+                else ("Subscribe", "Make Nursing Click · study nursing without the pain"))
+        b = self._block("end", teach, "day", card=card)
         self.audio_parts.append((self.t, sound.theme(6.0), 0.8))
         self.t += 8.0
         self._close(b)

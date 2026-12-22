@@ -4,6 +4,7 @@ python -m engine.main                          # normal run: makes the lesson fo
 python -m engine.main --dry-run --seconds 90   # test: render the first 90 s, no upload (files in out/)
 python -m engine.main --publish-now            # schedule this lesson ~20 min after upload instead of the next slot
 python -m engine.main --check                  # check every login
+python -m engine.main --website                # the members' website study day (unlisted video + practice PDF)
 
 OWNER RULES
 - 3 lessons a day (5:00 AM, 12:00 PM, 7:00 PM New York), 7 days a week, each with its own Short 2 hours later.
@@ -12,6 +13,14 @@ OWNER RULES
 - Every description carries the AI note and the NCLEX trademark notice.
 - Topics never repeat: the topics already taught are kept in state and passed to the planner.
 - Shorts are a whole mini-case (75 s - 2:50), long enough to understand.
+
+WEBSITE LIBRARY (owner rules - a 4th video a day, built up now to sell the study plans later)
+- One members' study day a day: one program topic, about 12 minutes, 2 cases, ending with "Marsha's key points".
+- Uploaded UNLISTED, live at once, no Short, never linked from the public videos.
+- Goes into the unlisted "Website Videos" playlist and the unlisted website playlist of its course (Pharmacology, ...).
+- A copy of the video and that day's practice-question PDF are saved in Drive:
+  Make Nursing Click / Website Videos / <course>.
+- Its own topic order and its own state file (website_state.json), so it never touches the public schedule or story.
 """
 from __future__ import annotations
 
@@ -27,7 +36,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from . import curriculum, episode, google_io, lesson, story
+from . import curriculum, episode, google_io, lesson, practice, story
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 YT_SECRET = "YT_REFRESH_TOKEN"
@@ -42,6 +51,9 @@ AHEAD_H = 44                       # work up to 2 days ahead
 AI_NOTE = "Lessons are created with AI tools for study purposes only. Always follow your instructor, your facility's policy and current references."
 NCLEX_NOTE = "NCLEX® is a registered trademark of the National Council of State Boards of Nursing (NCSBN). This channel is not affiliated with or endorsed by NCSBN."
 NOT_ADVICE = "Educational content only - not medical advice. Characters, patients and the hospital are fictional."
+WEBSITE_MINUTES = 12
+WEBSITE_FOLDER = "Website Videos"
+WEBSITE_PLAYLIST = f"Website Videos | {SHOW}"
 
 
 def load_cfg() -> dict:
@@ -148,6 +160,108 @@ def class_playlists(yt, state: dict, classes: list[str]) -> list[str]:
     return out
 
 
+def website_playlists(yt, wstate: dict, course: str) -> list[str]:
+    """The unlisted 'Website Videos' playlist and the unlisted website playlist of the day's course."""
+    ids = wstate.setdefault("playlists", {})
+    note = f"Members' study library. {AI_NOTE} {NCLEX_NOTE}"
+    if "all" not in ids:
+        ids["all"] = yt.ensure_playlist(WEBSITE_PLAYLIST, note, privacy="unlisted")
+    if course not in ids:
+        ids[course] = yt.ensure_playlist(f"Website · {lesson.CLASSES[course][0]} | {SHOW}", note, privacy="unlisted")
+    return [ids["all"], ids[course]]
+
+
+def run_website(args, cfg: dict, model: str, drive, folder, read, write, local: str) -> int:
+    """One members' study day: written, reviewed, rendered, uploaded unlisted, filed by course with its practice PDF."""
+    wstate = read("website_state.json", None)
+    if not isinstance(wstate, dict):
+        wstate = {}
+    wstate.setdefault("history", [])
+    save = (lambda: None) if args.dry_run else (lambda: write("website_state.json", wstate))
+    today = dt.datetime.now(ZoneInfo(OWNER_TZ)).date().isoformat()
+    if not args.dry_run and any(h.get("date") == today for h in wstate["history"]):
+        print(f"[website] today's study day ({today}) is already made - nothing to do")
+        return 0
+    day = len(wstate["history"]) + 1
+    bible = read("bible.json", None)               # read only: the public runs own the bible and the story
+    if not isinstance(bible, dict) or not bible.get("characters"):
+        bible = lesson.new_bible(cfg["show"])
+    draft_name = f"draft_website_{day}.json"
+    script = None if args.rewrite else read(draft_name, None)
+    if isinstance(script, dict) and script.get("format") != lesson.FORMAT:
+        script = None
+    if not isinstance(script, dict) or not script.get("cases"):
+        done = [h.get("curriculum_topic", "") for h in wstate["history"]]
+        script = lesson.write_lesson(day, WEBSITE_MINUTES, model, done, bible, None, website=True)
+        write(draft_name, script)
+    else:
+        print(f"[website] using the saved draft of day {day}: \"{script.get('title', '')}\"")
+    script["n"] = day
+    if not script.get("plain_checked"):
+        story.make_plain(script, model)
+        script["plain_checked"] = True
+        write(draft_name, script)
+    prepare_pictures(script, bible, model)
+    course = script.get("course") or script["classes"][0]
+    course_name = lesson.CLASSES[course][0]
+    name = f"Day {day:03d} - {script['curriculum_topic']}"[:120].replace("/", "-")
+
+    work = tempfile.mkdtemp(prefix="website_")
+    try:
+        pdf = os.path.join(work, "practice.pdf")
+        n_q = practice.make_practice(day, script, model, pdf)      # before the render: a bad set fails fast
+        ep = episode.Episode(script, bible, cfg.get("fps", 24)).build()
+        wav, mp4, jpg = (os.path.join(work, x) for x in ("ep.wav", "ep.mp4", "thumb.jpg"))
+        ep.write_audio(wav)
+        ep.render(mp4, wav, seconds=args.seconds)
+        episode.thumbnail(script, bible, jpg)
+        if args.dry_run:
+            for src, out in ((mp4, f"website_{day}.mp4"), (jpg, f"website_thumb_{day}.jpg"), (pdf, f"website_{day}.pdf")):
+                shutil.copy(src, os.path.join(local, out))
+            json.dump(script, open(os.path.join(local, f"website_script_{day}.json"), "w"), indent=1, ensure_ascii=False)
+            print(f"[website] dry run done: out/website_{day}.mp4 ({ep.total / 60:.1f} min), PDF with {n_q} questions")
+            return 0
+
+        yt = google_io.YouTube(YT_SECRET)
+        title = f"Day {day} · {script['title']}"[:100]
+        meta = {"title": title, "tags": yt_tags(script.get("youtube", {}).get("tags", []), cfg.get("tag_fill")),
+                "description": "\n\n".join([f"Make Nursing Click members' study day {day}: {script['curriculum_topic']} "
+                                            f"({course_name}).", AI_NOTE, NCLEX_NOTE, NOT_ADVICE])}
+        vid = yt.upload(mp4, meta, None, category_id="27", notify=False)          # unlisted, live at once
+        entry = {"day": day, "date": today, "video_id": vid, "title": title, "course": course,
+                 "curriculum_topic": script["curriculum_topic"], "topic": script.get("topic", ""),
+                 "client_need": script.get("client_need", ""), "questions": n_q,
+                 "minutes": round(ep.total / 60, 1), "made": dt.datetime.now(dt.timezone.utc).isoformat()}
+        wstate["history"].append(entry)
+        save()                                         # saved first: a later error can never cause a double upload
+        report = [f"<p>🔒 <b>Website day {day}: {title}</b> uploaded unlisted ({entry['minutes']} min) — "
+                  f"<a href='https://studio.youtube.com/video/{vid}/edit'>open in Studio</a></p>",
+                  f"<p>Course: {course_name} · Practice PDF: {n_q} questions<br>"
+                  f"Library: {curriculum.coverage([h.get('curriculum_topic', '') for h in wstate['history']])}</p>"]
+        steps = [("thumbnail", lambda: yt.set_thumbnail(vid, jpg)),
+                 ("playlists", lambda: [yt.add_to_playlist(vid, pl) for pl in website_playlists(yt, wstate, course)])]
+        if drive:
+            def to_drive():
+                sub = drive.ensure_folder(course_name, drive.ensure_folder(WEBSITE_FOLDER, folder))
+                entry["pdf_file_id"] = drive.upload_file(sub, pdf, f"{name} - practice.pdf", "application/pdf")
+                entry["mp4_file_id"] = drive.upload_file(sub, mp4, f"{name}.mp4", "video/mp4")
+            steps.append(("Drive copy", to_drive))
+        for label, step in steps:
+            try:
+                step()
+            except Exception as e:
+                report.append(f"<p>⚠️ {label} step skipped ({e}).</p>")
+        save()
+        try:
+            google_io.send_email(cfg["alert_email"], f"{SHOW}: website day {day} added", "".join(report))
+        except Exception as e:
+            print("[website] email failed:", e)
+        print(f"[website] day {day} uploaded unlisted: {vid}")
+        return 0
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def run(args) -> int:
     cfg = load_cfg()
     model = cfg.get("gemini_model", "gemini-flash-latest")
@@ -164,6 +278,8 @@ def run(args) -> int:
     write = (lambda n, o: drive.write_json(folder, n, o)) if drive else (
         lambda n, o: json.dump(o, open(os.path.join(local, n), "w"), indent=1, ensure_ascii=False))
     write_state = (lambda o: None) if args.dry_run else (lambda o: write("state.json", o))
+    if args.website:
+        return run_website(args, cfg, model, drive, folder, read, write, local)
 
     state = read("state.json", None)
     if not isinstance(state, dict):
@@ -296,6 +412,7 @@ def main():
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--publish-now", action="store_true")
     p.add_argument("--check", action="store_true")
+    p.add_argument("--website", action="store_true", help="make the members' website study day")
     p.add_argument("--seconds", type=float)
     p.add_argument("--rewrite", action="store_true", help="ignore the saved draft and write the lesson again")
     args = p.parse_args()
@@ -328,8 +445,9 @@ def main():
         try:
             cfg = load_cfg()
             if os.environ.get("DRIVE_REFRESH_TOKEN") and not args.dry_run:
-                google_io.send_email(cfg["alert_email"], f"{SHOW}: a lesson run FAILED",
-                                     f"<p>No lesson was scheduled this run.</p><pre>{err[-3000:]}</pre>")
+                what = "website study day" if args.website else "lesson"
+                google_io.send_email(cfg["alert_email"], f"{SHOW}: a {what} run FAILED",
+                                     f"<p>No {what} was made this run.</p><pre>{err[-3000:]}</pre>")
         except Exception:
             pass
         raise SystemExit(1)
