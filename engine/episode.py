@@ -1,0 +1,901 @@
+"""Turns a Make Nursing Click lesson script into the finished video.
+
+Timeline: brand bumper -> Nurse Marsha's intro (teaching room) -> for each case: case card, hospital scenes,
+"how it's tested" (narrator + subtitles), exam questions (read aloud, countdown, answer lights up, the why)
+-> Marsha's "think like a nurse" recap -> end card (with the AI / study-use note).
+Each line is voiced (each character's own voice), mouths follow the audio, everyone blinks and breathes,
+listeners look at the speaker, the camera drifts. Dialogue shows in speech bubbles; teaching narration in
+subtitles; whatever a line describes is drawn full-screen (engine/moments.py).
+"""
+from __future__ import annotations
+
+import math
+import random
+import os
+import re
+import subprocess
+import wave
+from functools import lru_cache
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+from . import moments, puppet, sets, sound, voices
+from .story import NARRATOR, parse_clock
+from .lesson import CLASSES
+
+CLASS_NAMES = {k: v[0] for k, v in CLASSES.items()}
+
+W, H = 1920, 1080
+SR = voices.SR
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FONTS = os.path.join(ROOT, "assets", "fonts")
+CHAR_H = 700
+BRAND_DEEP, BRAND_TEAL, BRAND_MINT, BRAND_CORAL = (11, 60, 73), (20, 163, 163), (127, 224, 201), (255, 107, 91)
+GAP, NGAP = 0.28, 0.4
+YOUR_CALL = 4.0                     # seconds the viewer gets to make the call in a case
+
+
+def font(name: str, size: int):
+    return ImageFont.truetype(os.path.join(FONTS, name), size)
+
+
+def hexrgb(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def paste(frame, rgba, x, y):
+    h, w = rgba.shape[:2]
+    x, y = int(x), int(y)
+    x0, y0, x1, y1 = max(x, 0), max(y, 0), min(x + w, frame.shape[1]), min(y + h, frame.shape[0])
+    if x0 >= x1 or y0 >= y1:
+        return
+    src = rgba[y0 - y:y1 - y, x0 - x:x1 - x]
+    a = src[..., 3:4].astype(np.uint16)
+    dst = frame[y0:y1, x0:x1]
+    dst[:] = ((src[..., :3].astype(np.uint16) * a + dst.astype(np.uint16) * (255 - a) + 127) // 255).astype(np.uint8)
+
+
+def wrap(text, f, maxw, draw):
+    lines, cur = [], ""
+    for w in text.split():
+        t = (cur + " " + w).strip()
+        if draw.textlength(t, font=f) <= maxw or not cur:
+            cur = t
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+# ------------------------------------------------------------------ bubbles & cards
+@lru_cache(maxsize=256)
+def bubble(text: str, shown: int, style: str, name: str, color: str, tail_dx: int, tail_up: bool):
+    """Speech bubble image (RGBA) with only the first `shown` words visible. Returns (array, tail tip)."""
+    words = text.split()
+    size = 36 if len(words) < 30 else 31
+    f = font("Inter-Bold.otf", size)
+    d0 = ImageDraw.Draw(Image.new("RGB", (4, 4)))
+    lines = wrap(text, f, 640, d0)
+    tw = int(max(d0.textlength(l, font=f) for l in lines))
+    lh = int(size * 1.28)
+    pad = 34 if style != "shout" else 70
+    bw, bh = tw + 2 * pad, len(lines) * lh + 2 * pad - (8 if style != "shout" else -30)
+    tail = 70
+    img = Image.new("RGBA", (bw + 40, bh + tail + 60), (0, 0, 0, 0))
+    ty0 = pad - 6 + (24 if style == "shout" else 0)
+    d = ImageDraw.Draw(img)
+    ox, oy = 20, 46
+    fill = (255, 255, 255, 250) if style != "thought" else (245, 248, 255, 245)
+    edge = (20, 20, 24, 255)
+    box = (ox, oy, ox + bw, oy + bh)
+    cx = ox + bw / 2 + tail_dx
+    cx = min(max(cx, ox + 40), ox + bw - 40)
+    tip = (cx + (24 if tail_dx >= 0 else -24), oy + bh + tail)
+    if style == "shout":
+        pts = []
+        n = 26
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            r = 1.0 if i % 2 == 0 else 0.88
+            pts.append((ox + bw / 2 + math.cos(a) * (bw / 2 + 4) * r * 1.0, oy + bh / 2 + math.sin(a) * (bh / 2 + 4) * r * 1.0))
+        d.polygon(pts, fill=fill, outline=edge, width=5)
+        d.polygon([(cx - 20, oy + bh - 6), (cx + 20, oy + bh - 6), tip], fill=fill, outline=edge, width=5)
+        d.polygon([(cx - 15, oy + bh - 12), (cx + 15, oy + bh - 12), (tip[0], tip[1] - 10)], fill=fill)
+    elif style == "thought":
+        d.rounded_rectangle(box, radius=min(bh // 2, 60), fill=fill, outline=edge, width=4)
+        for k, r in enumerate((16, 11, 7)):
+            px = cx + (tip[0] - cx) * (k + 1) / 3.2
+            py = oy + bh + 10 + k * 22
+            d.ellipse((px - r, py - r, px + r, py + r), fill=fill, outline=edge, width=3)
+    else:
+        d.rounded_rectangle(box, radius=min(bh // 2, 44), fill=fill, outline=edge,
+                            width=4 if style == "say" else 3)
+        d.polygon([(cx - 22, oy + bh - 4), (cx + 22, oy + bh - 4), tip], fill=fill, outline=edge, width=4)
+        d.polygon([(cx - 17, oy + bh - 10), (cx + 17, oy + bh - 10), (tip[0], tip[1] - 9)], fill=fill)
+        if style == "whisper":     # dashed look: punch gaps into the outline
+            for x in range(ox + 20, ox + bw - 20, 26):
+                d.line((x, oy, x + 10, oy), fill=fill, width=6)
+                d.line((x, oy + bh, x + 10, oy + bh), fill=fill, width=6)
+    # name tag in the character's color
+    nf = font("Inter-ExtraBold.otf", 24)
+    nw = int(d.textlength(name.upper(), font=nf)) + 28
+    d.rounded_rectangle((ox + 18, oy - 34, ox + 18 + nw, oy + 4), radius=10, fill=hexrgb(color) + (255,))
+    d.text((ox + 32, oy - 31), name.upper(), font=nf, fill=(255, 255, 255, 255))
+    # text, word by word
+    k = 0
+    col = (25, 25, 30, 255) if style != "whisper" else (70, 70, 80, 255)
+    for i, l in enumerate(lines):
+        x = ox + pad
+        for w in l.split():
+            if k < shown:
+                d.text((x, oy + ty0 + i * lh), w, font=f, fill=col)
+            x += d.textlength(w + " ", font=f)
+            k += 1
+    arr = np.asarray(img)
+    if not tail_up:
+        return arr, tip
+    return arr[::-1].copy(), (tip[0], img.height - tip[1])
+
+
+@lru_cache(maxsize=128)
+def narrator_box(text: str, shown: int):
+    f = font("Inter-Bold.otf", 36)
+    d0 = ImageDraw.Draw(Image.new("RGB", (4, 4)))
+    lines = wrap(text, f, 1300, d0)
+    lh = 46
+    bw = int(max(d0.textlength(l, font=f) for l in lines)) + 70
+    bh = len(lines) * lh + 44
+    img = Image.new("RGBA", (bw + 16, bh + 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle((12, 12, bw + 12, bh + 12), fill=(0, 0, 0, 110))
+    d.rectangle((0, 0, bw, bh), fill=(255, 214, 77, 250), outline=(20, 20, 24, 255), width=5)
+    k = 0
+    for i, l in enumerate(lines):
+        x = 35
+        for w in l.split():
+            if k < shown:
+                d.text((x, 20 + i * lh), w, font=f, fill=(25, 22, 18, 255))
+            x += d.textlength(w + " ", font=f)
+            k += 1
+    return np.asarray(img)
+
+
+@lru_cache(maxsize=64)
+def big_card(text: str, sub: str = "", color: str = "#14A3A3", size: int = 120):
+    f = font("Inter-ExtraBold.otf", int(size * 0.8))
+    fs = font("Inter-ExtraBold.otf", 40)
+    d0 = ImageDraw.Draw(Image.new("RGB", (4, 4)))
+    lines = wrap(text.upper(), f, 1600, d0)
+    w = int(max([d0.textlength(l, font=f) for l in lines] + [d0.textlength(sub.upper(), font=fs) if sub else 0])) + 120
+    h = len(lines) * int(size * 1.05) + (80 if sub else 0) + 60
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    y = 20
+    for l in lines:
+        lw = d.textlength(l, font=f)
+        d.text(((w - lw) / 2, y), l, font=f, fill=(255, 255, 255, 255), stroke_width=8, stroke_fill=(6, 38, 48, 255))
+        y += int(size * 1.05)
+    if sub:
+        sw = d.textlength(sub.upper(), font=fs)
+        d.rounded_rectangle(((w - sw) / 2 - 24, y + 4, (w + sw) / 2 + 24, y + 64), radius=12, fill=hexrgb(color) + (255,))
+        d.text(((w - sw) / 2, y + 10), sub.upper(), font=fs, fill=(255, 255, 255, 255))
+    return np.asarray(img)
+
+
+@lru_cache(maxsize=64)
+def lower_third(title: str, sub: str):
+    f, fs = font("Inter-ExtraBold.otf", 40), font("Inter-Bold.otf", 26)
+    d0 = ImageDraw.Draw(Image.new("RGB", (4, 4)))
+    w = int(max(d0.textlength(title.upper(), font=f), d0.textlength(sub.upper(), font=fs))) + 80
+    img = Image.new("RGBA", (w, 120), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, w, 120), fill=(12, 16, 30, 215))
+    d.rectangle((0, 0, 12, 120), fill=BRAND_CORAL + (255,))
+    d.text((34, 14), title.upper(), font=f, fill=(255, 255, 255, 255))
+    d.text((36, 70), sub.upper(), font=fs, fill=BRAND_MINT + (255,))
+    return np.asarray(img)
+
+
+@lru_cache(maxsize=4)
+def show_bug(ep_n: int):
+    f = font("Inter-ExtraBold.otf", 26)
+    img = Image.new("RGBA", (520, 60), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 8, 8, 52), fill=BRAND_CORAL + (230,))
+    d.text((20, 14), "MAKE NURSING CLICK", font=f, fill=(255, 255, 255, 210),
+           stroke_width=3, stroke_fill=(0, 0, 0, 160))
+    return np.asarray(img)
+
+
+def pages(words: list[str], limit: int) -> list[tuple[int, int]]:
+    """Split a long line into short pages (bubble-sized), preferring to break after punctuation."""
+    out, a, n = [], 0, len(words)
+    while a < n:
+        b = min(n, a + limit)
+        if b < n:
+            for k in range(b, a + max(4, limit // 2), -1):     # break after , . ! ? if possible
+                if words[k - 1][-1:] in ",.!?;:":
+                    b = k
+                    break
+        out.append((a, b))
+        a = b
+    return out
+
+
+_HALO: dict = {}
+
+
+def halo(img: np.ndarray, color: str) -> np.ndarray:
+    """Soft glow in the character's color around their outline (cached per sprite)."""
+    key = (id(img), color)
+    if key not in _HALO:
+        if len(_HALO) > 200:
+            _HALO.clear()
+        a = img[..., 3]
+        small = cv2.resize(a, (a.shape[1] // 4, a.shape[0] // 4), interpolation=cv2.INTER_AREA)
+        small = cv2.dilate(small, np.ones((5, 5), np.uint8))
+        small = cv2.GaussianBlur(small, (0, 0), 4)
+        glow = cv2.resize(small, (a.shape[1], a.shape[0]), interpolation=cv2.INTER_LINEAR).astype(np.float32)
+        glow = np.clip(glow * 1.6, 0, 235).astype(np.uint8)
+        out = np.zeros_like(img)
+        out[..., :3] = hexrgb(color)
+        out[..., 3] = glow
+        _HALO[key] = (img, out)              # keep img alive so its id stays unique
+    return _HALO[key][1]
+
+
+@lru_cache(maxsize=32)
+def floor_glow(color: str):
+    g = np.zeros((120, 380, 4), np.uint8)
+    cv2.ellipse(g, (190, 60), (170, 42), 0, 0, 360, hexrgb(color) + (235,), -1, cv2.LINE_AA)
+    cv2.ellipse(g, (190, 60), (170, 42), 0, 0, 360, (255, 255, 255, 255), 4, cv2.LINE_AA)
+    g = cv2.GaussianBlur(g, (0, 0), 5)
+    return g
+
+
+def vignette_dim(frame, amount):
+    if amount > 0:
+        frame[:] = (frame.astype(np.uint16) * int(256 * (1 - amount)) >> 8).astype(np.uint8)
+
+
+@lru_cache(maxsize=512)
+def quiz_card(stem: str, options: tuple, answer: tuple, label: str, sata: bool, reveal: bool, seconds_left: int, total: int):
+    """The exam question panel: stem, four options (A-D), countdown ring; after the reveal the right answers turn
+    green with a check and the others fade."""
+    Wp, Hp = 1240, 900
+    img = Image.new("RGBA", (Wp, Hp), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((14, 14, Wp, Hp), radius=34, fill=(0, 0, 0, 90))
+    d.rounded_rectangle((0, 0, Wp - 14, Hp - 14), radius=34, fill=BRAND_DEEP + (244,), outline=BRAND_MINT + (255,), width=4)
+    fl, fq, fo, fb = font("Inter-ExtraBold.otf", 30), font("Inter-Bold.otf", 44), font("Inter-Bold.otf", 36), font("Inter-ExtraBold.otf", 40)
+    d.text((48, 36), label.upper(), font=fl, fill=BRAND_MINT + (255,))
+    if sata:
+        tw = d.textlength("SELECT ALL THAT APPLY", font=fl)
+        d.rounded_rectangle((48, 84, 48 + tw + 32, 130), radius=10, fill=BRAND_CORAL + (255,))
+        d.text((64, 90), "SELECT ALL THAT APPLY", font=fl, fill=(255, 255, 255, 255))
+    y = 150 if sata else 100
+    for ln in wrap(stem, fq, Wp - 330, d)[:5]:
+        d.text((48, y), ln, font=fq, fill=(255, 255, 255, 255))
+        y += 56
+    y += 22
+    for i, opt in enumerate(options):
+        right = reveal and i in answer
+        dim = reveal and i not in answer
+        lines = wrap(opt, fo, Wp - 250, d)[:2]
+        h = 34 + 46 * len(lines)
+        box = (48, y, Wp - 62, y + h)
+        fill = (39, 174, 96, 255) if right else ((255, 255, 255, 40) if dim else (255, 255, 255, 30))
+        d.rounded_rectangle(box, radius=18, fill=fill, outline=(255, 255, 255, 90 if not right else 255), width=3)
+        d.ellipse((70, y + h / 2 - 28, 126, y + h / 2 + 28), fill=(255, 255, 255, 255 if not dim else 120))
+        letter = "ABCD"[i]
+        lw = d.textlength(letter, font=fb)
+        d.text((98 - lw / 2, y + h / 2 - 25), letter, font=fb, fill=BRAND_DEEP + (255 if not dim else 120,))
+        for k, l in enumerate(lines):
+            d.text((150, y + 17 + k * 46), l, font=fo, fill=(255, 255, 255, 255 if not dim else 110))
+        if right:
+            cx, cy = Wp - 110, y + h / 2
+            d.line([(cx - 18, cy), (cx - 4, cy + 14), (cx + 22, cy - 16)], fill=(255, 255, 255, 255), width=8)
+        y += h + 16
+    # countdown ring (top right)
+    cx, cy, r = Wp - 130, 120, 70
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(255, 255, 255, 25), outline=(255, 255, 255, 60), width=10)
+    if not reveal:
+        frac = seconds_left / max(1, total)
+        d.arc((cx - r, cy - r, cx + r, cy + r), -90, -90 + 360 * frac, fill=BRAND_CORAL + (255,), width=12)
+        txt = str(seconds_left)
+    else:
+        d.ellipse((cx - r + 6, cy - r + 6, cx + r - 6, cy + r - 6), fill=(39, 174, 96, 255))
+        txt = "✓"
+    fbig = font("Inter-ExtraBold.otf", 64)
+    tw = d.textlength(txt, font=fbig)
+    d.text((cx - tw / 2, cy - 40), txt, font=fbig, fill=(255, 255, 255, 255))
+    return np.asarray(img)
+
+
+@lru_cache(maxsize=256)
+def subtitle(text: str, shown: int, width: int = 1500):
+    """Narrator subtitle bar (used where the narrator teaches: 'how it's tested', the rationale)."""
+    f = font("Inter-Bold.otf", 40)
+    d0 = ImageDraw.Draw(Image.new("RGB", (4, 4)))
+    lines = wrap(text, f, width - 80, d0)[:3]
+    h = 40 + 54 * len(lines)
+    img = Image.new("RGBA", (width, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((0, 0, width - 1, h - 1), radius=22, fill=(6, 30, 38, 225))
+    d.rectangle((0, 18, 8, h - 18), fill=BRAND_CORAL + (255,))
+    k = 0
+    for i, l in enumerate(lines):
+        x = 40
+        for w in l.split():
+            d.text((x, 20 + i * 54), w, font=f, fill=(255, 255, 255, 255) if k < shown else (255, 255, 255, 70))
+            x += d.textlength(w + " ", font=f)
+            k += 1
+    return np.asarray(img)
+
+
+# ------------------------------------------------------------------ timeline
+class Episode:
+    def __init__(self, script: dict, bible: dict, fps: int = 24):
+        self.s, self.b, self.fps = script, bible, fps
+        self.chars = {c["id"]: c for c in bible["characters"]}
+        self.sets = {st["id"]: st for st in bible["sets"]}
+        self.hospital = bible.get("hospital", {}).get("name", "")
+        self.events: list[dict] = []        # lines and cards in time order
+        self.scenes: list[dict] = []        # visual blocks with start/end
+        self.audio_parts: list[tuple] = []  # (t, array, gain)
+        self.t = 0.0
+
+    # -- building
+    def _voice_of(self, who):
+        if who == NARRATOR:
+            return self.b.get("narrator_voice", "bm_george"), 1.0
+        c = self.chars[who]
+        return c.get("voice", "af_bella"), c.get("speed", 1.0)
+
+    # -- "show what is narrated": pick a set / characters for a narrator line
+    _PLACE_WORDS = {"er bay": ("emergency", " er ", "triage", "ambulance", "trauma bay", "waiting room"),
+                    "station": ("nurses' station", "nurses station", "desk", "charting", "computer"),
+                    "patient": ("patient room", "bedside", "room 5", "in bed", "the patient"),
+                    "med": ("med room", "medication room", "pyxis", "med cart", "dispensing"),
+                    "hallway": ("hallway", "hall", "corridor"),
+                    "labor": ("labor", "delivery", "l&d", "contraction"),
+                    "peds": ("pediatric", "peds", "child", "toddler"),
+                    "behavioral": ("behavioral", "psych unit", "mental health unit"),
+                    "clinic": ("clinic", "community", "home visit", "health department"),
+                    "conference": ("conference", "meeting", "huddle"),
+                    "teaching": ("classroom", "lesson", "study")}
+
+    def _show_for(self, ln: dict, block: dict):
+        """(set id, [character ids]) the picture should show while the narrator speaks, or (None, None)."""
+        show = ln.get("show") if isinstance(ln.get("show"), dict) else {}
+        sid = show.get("set") if show.get("set") in self.sets else None
+        chars = [c for c in (show.get("characters") or []) if c in self.chars]
+        text = " " + ln["text"].lower() + " "
+        if not chars:                         # characters named in the narration
+            for c in self.chars.values():
+                parts = [p.strip(".,").lower() for p in c["name"].split() if p.strip(".,").lower() not in ("dr", "nurse", "mr", "mrs", "ms")]
+                if any(len(p) > 2 and re.search(rf"\b{re.escape(p)}\b", text) for p in parts):
+                    chars.append(c["id"])
+            chars = chars[:3]
+        if not sid:                           # a place named in the narration
+            best, score = None, 0
+            for st in self.sets.values():
+                name = (st.get("name", "") + " " + st["id"].replace("_", " ")).lower()
+                sc = 0
+                for key, words in self._PLACE_WORDS.items():
+                    if any(w in text for w in words) and (key in name or any(w in name for w in words)):
+                        sc += 2 if key != "hospital" else 1
+                if sc > score:
+                    best, score = st["id"], sc
+            if best and best != block.get("set"):
+                sid = best
+        on_stage = set(block.get("chars") or [])
+        if block.get("kind") == "scene" and not sid and set(chars) <= on_stage:
+            return None, None                 # already on screen: no cut
+        if not sid and not chars:
+            return None, None
+        return sid or block.get("set"), chars or [c for c in block.get("chars", []) if c in self.chars][:3]
+
+    def _line(self, ln: dict, block: dict):
+        v, sp = self._voice_of(ln["who"])
+        a, words = voices.speak(ln["text"], v, sp, ln.get("style", "say"))
+        start = self.t + 0.05
+        if ln.get("sfx"):
+            fx = sound.sfx(ln["sfx"], len(self.events))
+            self.audio_parts.append((max(0.0, start - 0.15), fx, 0.75))
+            if ln["sfx"] in ("dramatic_sting", "monitor_alarm", "slam", "phone_ring", "heartbeat"):
+                start += min(1.0, len(fx) / SR * 0.5)
+        self.audio_parts.append((start, a, 1.0))
+        end = start + len(a) / SR
+        ev = dict(ln, kind="line", start=start, end=end, words=[(w, start + s, start + e) for w, s, e in words],
+                  mouth=voices.mouth_track(a, self.fps), block=block)
+        # OWNER RULE: show what is narrated - the writer's "moment", or one found from the words
+        mom = ln.get("moment") if ln.get("moment") in moments.MOMENTS else None
+        if str(ln.get("moment") or "").startswith("pic:") and ln["moment"][4:] in (self.b.get("pictures") or {}):
+            mom = ln["moment"]                     # a picture the bot designed itself
+        if ln["who"] == NARRATOR and not ln.get("no_moment"):
+            if not mom and not (isinstance(ln.get("show"), dict) and ln["show"].get("set") in self.sets):
+                mom = moments.pick_moment(ln["text"])
+            if not mom:
+                ev["show_set"], ev["show_chars"] = self._show_for(ln, block)
+        if mom:
+            ev["moment"] = mom
+            snd = (self.b["pictures"][mom[4:]]["spec"].get("sound") if mom.startswith("pic:") else moments.sound_for(mom))
+            if not ln.get("sfx") and snd:
+                self.audio_parts.append((max(0.0, start - 0.1), sound.sfx(snd, len(self.events)), 0.55))
+        self.events.append(ev)
+        self.t = end + (NGAP if ln["who"] == NARRATOR else GAP)
+        return ev
+
+    def _block(self, kind, set_id=None, time="day", chars=(), clock=None, **kw):
+        hm = parse_clock(clock) or {"night": (2, 40), "evening": (19, 0)}.get(time, (10, 0))
+        b = dict(kind=kind, set=set_id, time=time, chars=list(chars), start=self.t, hour=hm[0], minute=hm[1], **kw)
+        self.scenes.append(b)
+        return b
+
+    def _close(self, b):
+        b["end"] = self.t
+
+    def build(self, prev_set: str | None = None, prev_chars: list | None = None):
+        """Make Nursing Click timeline: bumper -> Marsha's intro -> for each case: case card, scenes, how it's
+        tested, exam questions (countdown + answer + why) -> Marsha's 'think like a nurse' recap -> end card."""
+        s = self.s
+        teach = "teaching_room" if "teaching_room" in self.sets else next(iter(self.sets))
+        host = ["marsha"] if "marsha" in self.chars else []
+        # 1. bumper
+        b = self._block("bumper", teach, "day")
+        self.audio_parts.append((0.0, sound.theme(5.0), 0.85))
+        self.t = 4.2
+        self._close(b)
+        # 2. Marsha's intro
+        classes = " · ".join(CLASS_NAMES.get(c, c) for c in s.get("classes", [])[:3])
+        b = self._block("teach", teach, "day", host, card=(s["title"], classes), live=True, ambience="quiet")
+        self.audio_parts.append((self.t, sound.sfx("whoosh"), 0.45))
+        self.t += 2.6
+        self._say_all(s.get("intro", []), b, host)
+        self._close(b)
+        # 3. cases
+        for k, case in enumerate(s.get("cases", [])):
+            b = self._block("casecard", teach, "day", card=(f"Case {k + 1}", case.get("title", "")),
+                            sub=CLASS_NAMES.get(case.get("class"), ""))
+            self.audio_parts.append((self.t, sound.sfx("whoosh", k + 3), 0.5))
+            self.t += 2.8
+            self._close(b)
+            for i, sc in enumerate(case.get("scenes", [])):
+                self._scene(sc, i)
+            if case.get("exam_talk"):
+                b = self._block("examtalk", teach, "day", host, card=("How it's tested", "Nursing school & NCLEX"),
+                                live=True, ambience="quiet")
+                self.t += 1.6
+                for line in case["exam_talk"]:
+                    ev = self._line({"who": NARRATOR, "text": line, "moment": None, "no_moment": True}, b)
+                    ev["state"] = {"marsha": ("neutral", "clipboard")}
+                self._close(b)
+            for j, q in enumerate(case.get("questions", [])):
+                self._question(q, k, j, case.get("class"))
+        # 4. recap
+        b = self._block("teach", teach, "day", host, card=("Think like a nurse", ""), live=True, ambience="quiet")
+        self.audio_parts.append((self.t, sound.sfx("whoosh", 8), 0.45))
+        self.t += 2.2
+        self._say_all(s.get("recap", []), b, host)
+        self._close(b)
+        # 5. end card
+        b = self._block("end", teach, "day", card=("Subscribe", "Make Nursing Click · study nursing without the pain"))
+        self.audio_parts.append((self.t, sound.theme(6.0), 0.8))
+        self.t += 8.0
+        self._close(b)
+        self.total = self.t
+        n_lines = sum(1 for e in self.events if e["kind"] == "line")
+        print(f"[episode] timeline {self.total / 60:.1f} min, {n_lines} lines, "
+              f"{sum(len(c.get('questions', [])) for c in s.get('cases', []))} exam questions")
+        return self
+
+    def _say_all(self, lines, b, host):
+        state = {c: ("happy", "stand") for c in host}
+        for ln in lines:
+            if not str(ln.get("text", "")).strip():
+                continue
+            ln = dict(ln)
+            if ln.get("who") not in self.chars:
+                ln["who"] = NARRATOR
+            if ln["who"] in state:
+                state[ln["who"]] = (ln.get("expr", "happy"), ln.get("pose", "stand"))
+            ev = self._line(ln, b)
+            ev["state"] = dict(state)
+
+    def _scene(self, sc: dict, i: int):
+        st = self.sets.get(sc.get("set")) or next(iter(self.sets.values()))
+        hm = parse_clock(sc.get("clock")) or (10, 0)
+        time = "night" if hm[0] >= 21 or hm[0] < 6 else ("evening" if hm[0] >= 18 else "day")
+        b = self._block("scene", st["id"], time, [c for c in sc.get("characters", []) if c in self.chars],
+                        clock=sc.get("clock"), title=st.get("name", ""), card_text=sc.get("card", ""),
+                        ambience=st.get("ambience", "hospital"), live=True)
+        self.audio_parts.append((self.t, sound.sfx("whoosh", i), 0.4))
+        self.t += 1.0 + (1.4 if sc.get("card") else 0)
+        state = {c: ("neutral", "stand") for c in b["chars"]}
+        for ln in sc.get("lines", []):
+            if not str(ln.get("text", "")).strip():
+                continue
+            if ln.get("who") not in self.chars:
+                ln = dict(ln, who=NARRATOR)
+            if ln["who"] != NARRATOR and ln["who"] not in b["chars"] and len(b["chars"]) < 4:
+                b["chars"].append(ln["who"])
+                state[ln["who"]] = ("neutral", "stand")
+            if ln["who"] != NARRATOR:
+                state[ln["who"]] = (ln.get("expr", "neutral"), ln.get("pose", "stand"))
+            ev = self._line(ln, b)
+            ev["state"] = dict(state)
+            if ln.get("pause"):                   # owner rule: the viewer makes the call before anyone answers
+                ev["your_call"] = (self.t, self.t + YOUR_CALL)
+                for k in range(int(YOUR_CALL)):
+                    self.audio_parts.append((self.t + k, sound.sfx("tick", k), 0.35))
+                self.t += YOUR_CALL
+        self.t += 0.6
+        self._close(b)
+
+    def _question(self, q: dict, k: int, j: int, cls: str | None):
+        """Exam question: the narrator reads it, a countdown runs (pause if you need more time), the answer lights
+        up and the narrator explains why."""
+        letters = "ABCD"
+        b = self._block("quiz", "teaching_room" if "teaching_room" in self.sets else None, "day", q=q,
+                        label=f"Exam question · {CLASS_NAMES.get(cls, 'NCLEX-style')}")
+        self.audio_parts.append((self.t, sound.sfx("elevator_ding", 2), 0.35))
+        self.t += 1.0
+        sata = q.get("type") == "sata"
+        read = (q["stem"] + (" Select all that apply." if sata and "select all" not in q["stem"].lower() else "") + " " +
+                " ".join(f"{letters[i]}: {o}." for i, o in enumerate(q["options"])))
+        self._line({"who": NARRATOR, "text": read, "no_moment": True, "quiz": True}, b)
+        b["cd_start"] = self.t
+        cd = 10 if sata else 8
+        for sec in range(cd):
+            self.audio_parts.append((self.t + sec, sound.sfx("tick", sec), 0.5))
+        self.t += cd
+        b["reveal"] = self.t
+        self.audio_parts.append((self.t, sound.sfx("elevator_ding"), 0.55))
+        self.t += 0.6
+        ans = " and ".join(letters[a] for a in q["answer"])
+        self._line({"who": NARRATOR, "text": f"The answer is {ans}. {q.get('rationale', '')}", "no_moment": True, "quiz": True}, b)
+        self.t += 1.0
+        self._close(b)
+
+    # -- audio
+    def write_audio(self, path: str):
+        n = int(self.total * SR) + SR
+        mix = np.zeros(n, np.float32)
+        for b in self.scenes:
+            if b.get("live"):
+                amb = sound.ambience(b.get("ambience", "hospital"), b["end"] - b["start"] + 1.0, hash(b["set"]) % 1000)
+                fade = np.ones(len(amb), np.float32)
+                k = min(len(amb) // 3, SR)
+                fade[:k] = np.linspace(0, 1, k); fade[-k:] = np.linspace(1, 0, k)
+                sound.place(mix, amb * fade * 1.4, b["start"])
+        dlg = np.zeros(n, np.float32)
+        for t, a, g in self.audio_parts:
+            sound.place(dlg, a * g, t)
+        mix += dlg
+        peak = float(np.abs(mix).max()) or 1.0
+        mix = mix / peak * 0.92
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+            w.writeframes((np.clip(mix, -1, 1) * 32767).astype(np.int16).tobytes())
+
+    # -- video
+    def _bg(self, set_id, time, hour=None, minute=None):
+        if set_id is None or set_id not in self.sets:
+            return np.full((H, W, 3), (14, 16, 28), np.uint8), None
+        st = self.sets[set_id]
+        spec = dict(st["spec"], time=time)
+        if hour is not None:                       # the wall clock shows the story time
+            spec.update(hour=int(hour), minute=int(minute or 0) // 5 * 5)
+        spec.setdefault("id", set_id)
+        return sets.render(spec, self.hospital)
+
+    def _positions(self, chars, kind):
+        n = len(chars)
+        xs = {1: [0.5], 2: [0.33, 0.67], 3: [0.22, 0.5, 0.78], 4: [0.16, 0.39, 0.61, 0.84]}.get(n, [])
+        feet = 1060 if kind != "car" else 1240
+        return {c: (int(W * x), feet) for c, x in zip(chars, xs)}
+
+    def render(self, out_mp4: str, wav: str, seconds: float | None = None):
+        dur = min(self.total, seconds) if seconds else self.total
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
+               "-r", str(self.fps), "-i", "-", "-i", wav, "-t", f"{dur:.2f}",
+               "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+               "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+               "-movflags", "+faststart", out_mp4]
+        p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+        nframes = int(dur * self.fps)
+        bi = li = 0
+        lines = [e for e in self.events if e["kind"] == "line"]
+        for fi in range(nframes):
+            t = fi / self.fps
+            while bi + 1 < len(self.scenes) and t >= self.scenes[bi + 1]["start"]:
+                bi += 1
+            while li + 1 < len(lines) and t >= lines[li + 1]["start"]:
+                li += 1
+            hold = lines[li].get("your_call", (0, 0))[1] if lines else 0
+            ln = lines[li] if lines and lines[li]["start"] <= t <= max(lines[li]["end"] + 0.6, hold) and lines[li]["block"] is self.scenes[bi] else None
+            p.stdin.write(self.frame(t, self.scenes[bi], ln).tobytes())
+            if fi % (self.fps * 60) == 0:
+                print(f"[render] {t / 60:.1f}/{dur / 60:.1f} min")
+        p.stdin.close()
+        if p.wait() != 0:
+            raise RuntimeError("ffmpeg failed")
+
+    def _moment_frame(self, t: float, b: dict, ln: dict) -> np.ndarray:
+        """Full-screen moment (engine/moments.py) while the narrator describes it, with a slow push-in."""
+        host = self.chars.get("marsha", {}).get("spec", {})
+        k = abs(hash(ln["text"])) % 997
+        opts = {"time": b.get("time", "day"), "hour": b.get("hour", 10), "minute": b.get("minute", 0),
+                "skin": moments.SKINS[k % len(moments.SKINS)] if ln["moment"] in ("patient_bed", "iv_drip", "stretcher") else host.get("skin", "#6b4128"),
+                "scrubs": host.get("top", "#5b8fd6"), "text": ln["text"] if ln.get("who") != NARRATOR else "",
+                "caller": ln.get("caller"), "seed": k, "hospital": (self.hospital or "").upper()}
+        lt = max(0.0, t - ln["start"] + 0.2)
+        if ln["moment"].startswith("pic:"):
+            f = moments.render_custom(self.b["pictures"][ln["moment"][4:]]["spec"], lt, opts)
+        else:
+            f = moments.render(ln["moment"], lt, opts)
+        # OWNER RULE: the same picture never looks the same twice - each line gets its own camera:
+        # a different starting zoom, focus point and direction (push in or pull back)
+        cr = random.Random(k * 31 + 7)
+        z0, cx, cy = cr.uniform(1.0, 1.1), W / 2 + cr.uniform(-110, 110), H / 2 + cr.uniform(-60, 60)
+        z = z0 + (0.05 if cr.random() < 0.7 else -0.04) * min(1.0, lt / 6.0)
+        z = max(1.0, z)
+        M = np.float32([[z, 0, cx - cx * z], [0, z, cy - cy * z]])
+        f = cv2.warpAffine(f, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        if b["kind"] == "scene":
+            paste(f, show_bug(self.s["n"]), 30, 26)
+        return f
+
+    def _quiz_frame(self, t: float, b: dict, ln: dict | None) -> np.ndarray:
+        bg, _ = self._bg(b["set"], "day")
+        f = cv2.GaussianBlur(bg, (0, 0), 8)
+        vignette_dim(f, 0.25)
+        q = b["q"]
+        cd_start, reveal = b.get("cd_start", b["end"]), b.get("reveal", b["end"])
+        total = int(round(reveal - cd_start)) or 8
+        left = total if t < cd_start else max(0, int(math.ceil(reveal - t)))
+        card = quiz_card(q["stem"], tuple(q["options"]), tuple(q["answer"]), b.get("label", "Exam question"),
+                         q.get("type") == "sata", t >= reveal, left, total)
+        slide = max(0.0, 1 - (t - b["start"]) / 0.4)
+        paste(f, card, 60 - slide * 300, (H - card.shape[0]) // 2 - 40)
+        if "marsha" in self.chars:              # Marsha beside the question: points while it's read, smiles at the answer
+            pose = "point" if t < cd_start else ("clipboard" if t < reveal else "stand")
+            expr = "neutral" if t < reveal else "happy"
+            img, an = puppet.render(self.chars["marsha"]["spec"], pose, expr, 0, ((t % 3.3) < 0.12), -0.6, 860, flip=True)
+            paste(f, img, 1610 - an["feet"][0], 1100 - an["feet"][1])
+        if cd_start <= t < reveal:
+            c = subtitle("Pause the video if you need more time", 99, 760)
+            paste(f, c, 1080, 70)
+        if ln and t >= reveal and t <= ln["end"] + 0.6:     # the 'why' as subtitles
+            self._subtitle(f, ln, t, y=H - 230, width=1240, x=60)
+        return f
+
+    def _subtitle(self, f, ln, t, y=860, width=1500, x=None):
+        shown = max(1, sum(1 for _, st, _ in ln["words"] if st <= t + 0.05))
+        words = ln["text"].split()
+        pg = pages(words, 22)
+        a, bnd = next(((a, b_) for a, b_ in pg if shown <= b_), pg[-1])
+        img = subtitle(" ".join(words[a:bnd]), min(shown - a, bnd - a), width)
+        paste(f, img, (W - width) // 2 if x is None else x, y)
+
+    def frame(self, t: float, b: dict, ln: dict | None) -> np.ndarray:
+        if b["kind"] == "quiz":
+            return self._quiz_frame(t, b, ln)
+        if ln and ln.get("show_set") and ln["start"] - 0.2 <= t <= ln["end"] + 0.3 and ln["show_set"] in self.sets:
+            b = dict(b, set=ln["show_set"], chars=ln.get("show_chars") or [], live=True, title=self.sets[ln["show_set"]].get("name", ""),
+                     start=ln["start"] - 3.3, card_text="")      # start offset: no lower-third, no entry slide
+        kind = b["kind"]
+        if ln and ln.get("moment") and ln["start"] - 0.2 <= t <= ln["end"] + 0.3:
+            try:
+                return self._moment_frame(t, b, ln)
+            except Exception as e:               # a picture that fails to draw never stops the episode
+                print(f"[moments] '{ln['moment']}' could not be drawn ({e}) - showing the scene instead")
+                ln["moment"] = None                  # don't try this picture again for the rest of the line
+        bg, fg = self._bg(b["set"], b["time"], b.get("hour"), b.get("minute"))
+        f = bg.copy()
+        lt = t - b["start"]
+        speaker = ln["who"] if ln else None
+        cam_target = None
+        live = bool(b.get("live")) and b["set"] in self.sets
+        if live:
+            pos = self._positions(b["chars"], self.sets[b["set"]]["spec"].get("kind"))
+            state = (ln or {}).get("state") or {c: ("neutral", "stand") for c in b["chars"]}
+            for idx, c in enumerate(b["chars"]):
+                if c not in self.chars or c not in pos:
+                    continue
+                x, feet = pos[c]
+                expr, pose = state.get(c, ("neutral", "stand"))
+                talking = speaker == c and ln["start"] <= t <= ln["end"]
+                mouth = 0
+                if talking:
+                    k = int((t - ln["start"]) * self.fps)
+                    mouth = int(ln["mouth"][min(k, len(ln["mouth"]) - 1)])
+                if ln and ln.get("style") == "thought" and speaker == c:
+                    mouth = 0
+                blink = ((t + idx * 1.3) % 3.7) < 0.13
+                tx = pos.get(speaker, (W / 2, 0))[0] if speaker and speaker != c and speaker in pos else W / 2
+                look = max(-1.0, min(1.0, (tx - x) / 500))
+                img, an = puppet.render(self.chars[c]["spec"], pose, expr, mouth, blink, look, CHAR_H)
+                bob = math.sin(t * (7 if talking else 1.6) + idx) * (5 if talking else 2.5)
+                enter = max(0.0, 1 - lt / 0.35) if lt < 0.35 else 0
+                someone_else = speaker and speaker != NARRATOR and speaker != c and speaker in pos
+                if speaker == c:                       # who is talking: a soft halo in their color
+                    paste(f, halo(img, self.chars[c].get("color", "#b3202b")),
+                          x - an["feet"][0] + (enter * (-300 if x < W / 2 else 300)), feet - an["feet"][1] + bob)
+                elif someone_else:                     # everyone else steps back a little
+                    img = img.copy()
+                    img[..., :3] = (img[..., :3].astype(np.uint16) * 190 >> 8).astype(np.uint8)
+                paste(f, img, x - an["feet"][0] + (enter * (-300 if x < W / 2 else 300)), feet - an["feet"][1] + bob)
+                if talking or (speaker == c):
+                    cam_target = (x, feet - CHAR_H * 0.85)
+        elif kind in ("bumper", "casecard", "end"):
+            f = cv2.GaussianBlur(f, (0, 0), 9)
+            vignette_dim(f, 0.5)
+        if fg is not None and live:
+            paste(f, fg, 0, 0)
+        # camera: slow drift, push in on big moments
+        z = 1.0 + 0.035 * (0.5 - 0.5 * math.cos(min(1.0, lt / 12.0) * math.pi))
+        cx, cy = W / 2, H / 2
+        if ln and live and (ln.get("style") == "shout" or ln.get("expr") in ("shocked", "angry", "crying")) and cam_target:
+            k = min(1.0, (t - ln["start"]) / 0.5)
+            z += 0.12 * k
+            cx += (cam_target[0] - cx) * 0.5 * k
+            cy += (cam_target[1] - cy) * 0.3 * k
+        if z > 1.001:
+            M = np.float32([[z, 0, W / 2 - cx * z], [0, z, H / 2 - cy * z]])
+            f = cv2.warpAffine(f, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        else:
+            M = np.float32([[1, 0, 0], [0, 1, 0]])
+        # overlays
+        if kind == "scene":
+            paste(f, show_bug(self.s["n"]), 30, 26)
+            if lt < 3.2:
+                hh = b.get("hour", 10)
+                clock_txt = f"{(hh % 12) or 12}:{b.get('minute', 0):02d} {'AM' if hh < 12 else 'PM'} · "
+                lt3 = lower_third(b.get("title", ""), clock_txt + {"night": "Night", "evening": "Evening"}.get(b["time"], "Day") +
+                                  (" · " + self.hospital if self.sets[b["set"]]["spec"].get("kind") == "hospital" else ""))
+                paste(f, lt3, 0 if lt > 0.3 else -lt3.shape[1] * (1 - lt / 0.3), 860)
+            if b.get("card_text") and 0.2 < lt < 2.6:
+                c = big_card(b["card_text"], "", size=110)
+                paste(f, c, (W - c.shape[1]) / 2, (H - c.shape[0]) / 2 - 80)
+        if kind == "bumper":
+            c = big_card("Make Nursing Click", "study nursing without the pain", size=150)
+            if "marsha" in self.chars:
+                img, an = puppet.render(self.chars["marsha"]["spec"], "wave" if lt < 2.4 else "stand", "happy", 0,
+                                        ((t % 3.1) < 0.12), -0.5, 840)
+                paste(f, img, 1500 - an["feet"][0], 1110 - an["feet"][1])
+            paste(f, c, 80, (H - c.shape[0]) / 2 - 40 + max(0, 1 - lt / 0.5) * 60)
+        if "card" in b and kind not in ("scene", "bumper"):
+            title, sub = b["card"]
+            show = kind in ("casecard", "end") or lt < {"teach": 3.2, "examtalk": 2.4}.get(kind, 2.0)
+            if show:
+                if kind == "casecard":
+                    sub = " · ".join(x for x in (b.get("sub"), sub) if x)
+                    c = big_card(title, sub, size=150)
+                else:
+                    c = big_card(title, sub, size=120 if kind != "teach" else 100)
+                y = (H - c.shape[0]) / 2 - (190 if kind in ("teach", "examtalk") else 0)
+                paste(f, c, (W - c.shape[1]) / 2, y)
+            if kind == "end":
+                note = subtitle("Lessons are made with AI tools for study purposes only. Always follow your program and facility policies.", 999, 1300)
+                paste(f, note, (W - 1300) // 2, H - 170)
+        if ln and ln.get("your_call") and ln["your_call"][0] - 0.3 <= t <= ln["your_call"][1]:
+            a0, a1 = ln["your_call"]
+            left = max(1, int(math.ceil(a1 - t)))
+            c = big_card("Your call", f"{left}", color="#FF6B5B", size=120)
+            paste(f, c, (W - c.shape[1]) / 2, 120)
+        # dialogue / narration
+        if ln and t <= ln["end"] + 0.6:
+            shown = sum(1 for _, s, _ in ln["words"] if s <= t + 0.05)
+            shown = max(shown, 1)
+            words = ln["text"].split()
+            limit = 24 if ln["who"] == NARRATOR else 14
+            pg = pages(words, limit)
+            a, bnd = next(((a, b_) for a, b_ in pg if shown <= b_), pg[-1])
+            more = bnd < len(words)
+            text = " ".join(words[a:bnd]) + (" …" if more else "")
+            shown = min(shown - a, bnd - a) + (1 if more and shown >= bnd else 0)
+            if ln["who"] == NARRATOR:
+                if kind == "examtalk":                 # teaching narration gets subtitles
+                    self._subtitle(f, ln, t)
+            elif live:
+                c = self.chars[ln["who"]]
+                pos = self._positions(b["chars"], self.sets[b["set"]]["spec"].get("kind"))
+                x, feet = pos.get(ln["who"], (W // 2, 1060))
+                head_top = feet - CHAR_H * 0.98
+                mx = M[0, 0] * x + M[0, 2]
+                my = M[1, 1] * (head_top + CHAR_H * 0.05) + M[1, 2]
+                img, tip = bubble(text, shown, ln.get("style", "say"), c["name"].split()[0], c.get("color", "#b3202b"),
+                                  0, False)
+                bx = min(max(mx - tip[0], 20), W - img.shape[1] - 20)
+                by = max(my - tip[1] - 30, 70)
+                paste(f, img, bx, by)
+        return f
+
+
+# ------------------------------------------------------------------ thumbnail
+def thumbnail(script: dict, bible: dict, out_jpg: str):
+    """Brand thumbnail: a case's hospital room behind, Nurse Marsha big on the right, 2-4 punchy words, an
+    NCLEX-style tag, the MNC badge."""
+    chars = {c["id"]: c for c in bible["characters"]}
+    sc = script["scenes"][0] if script.get("scenes") else None
+    st = next((x for x in bible["sets"] if sc and x["id"] == sc.get("set")), bible["sets"][0])
+    bg, _ = sets.render(dict(st["spec"], time="day"), bible.get("hospital", {}).get("name", ""))
+    arr = np.asarray(Image.fromarray(bg).filter(ImageFilter.GaussianBlur(5)).resize((1280, 720))).copy()
+    vignette_dim(arr, 0.35)
+    grad = np.linspace(0.85, 0.0, 760)[None, :, None]            # teal wash behind the words
+    arr[:, :760] = (arr[:, :760] * (1 - grad) + np.array(BRAND_DEEP) * grad).astype(np.uint8)
+    if "marsha" in chars:
+        a, an = puppet.render(chars["marsha"]["spec"], "point", "happy", 1, False, -0.6, 1180, flip=True)
+        paste(arr, a, 1010 - an["feet"][0], 720 + 470 - an["feet"][1])
+    im = Image.fromarray(arr)
+    d = ImageDraw.Draw(im)
+    text = str((script.get("youtube") or {}).get("thumb_text") or script["title"]).upper()
+    f = font("Inter-ExtraBold.otf", 104)
+    lines = wrap(text, f, 680, d)[:3]
+    y = 120 if len(lines) < 3 else 70
+    for i, l in enumerate(lines):
+        d.text((48, y), l, font=f, fill=BRAND_MINT if i == len(lines) - 1 else (255, 255, 255), stroke_width=8,
+               stroke_fill=(4, 24, 30))
+        y += 116
+    ef = font("Inter-ExtraBold.otf", 36)
+    tag = "NCLEX-STYLE CASE"
+    w = d.textlength(tag, font=ef)
+    d.rounded_rectangle((48, 600, 48 + w + 40, 660), radius=12, fill=BRAND_CORAL)
+    d.text((68, 610), tag, font=ef, fill=(255, 255, 255))
+    d.ellipse((1150, 28, 1250, 128), fill=BRAND_DEEP, outline=BRAND_MINT, width=5)
+    mf = font("Inter-ExtraBold.otf", 34)
+    mw = d.textlength("MNC", font=mf)
+    d.text((1200 - mw / 2, 56), "MNC", font=mf, fill=(255, 255, 255))
+    im.convert("RGB").save(out_jpg, quality=90)
+    return out_jpg
+
+
+# ------------------------------------------------------------------ vertical Short
+def short(mp4: str, start: float, length: float, title: str, out: str) -> str:
+    def esc(x):
+        return x.replace("\\", "\\\\").replace(":", "\\:").replace("'", "’").replace("%", "\\%")
+    fint = os.path.join(FONTS, "Inter-ExtraBold.otf")
+    vf = ("[0:v]split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:2,eq=brightness=-0.2[bg];"
+          "[b]scale=-2:1080,crop=1080:1080:(iw-1080)/2*0.15:0[fg];[bg][fg]overlay=0:420,"
+          f"drawtext=fontfile='{fint}':text='{esc(title.upper()[:34])}':fontsize=70:fontcolor=white:borderw=6:bordercolor=0x0B3C49:x=(w-tw)/2:y=220,"
+          f"drawtext=fontfile='{fint}':text='FULL LESSON ON THE CHANNEL':fontsize=44:fontcolor=white:box=1:boxcolor=0xFF6B5B@1:boxborderw=18:x=(w-tw)/2:y=1600[v]")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{max(0, start):.2f}", "-t", f"{length:.2f}", "-i", mp4,
+                    "-filter_complex", vf, "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+                    "-c:a", "aac", "-b:a", "160k", "-af", f"afade=t=in:d=0.4,afade=t=out:st={length - 1.0:.2f}:d=1.0",
+                    "-movflags", "+faststart", out], check=True)
+    return out
+
+
+SHORT_MIN, SHORT_MAX = 75.0, 170.0     # owner rule: long enough to understand; YouTube Shorts and IG Reels allow 3:00
+
+
+def short_window(ep: "Episode", which: int = 0, cap: float = SHORT_MAX) -> tuple[float, float]:
+    """A Short = one whole mini-case a viewer can follow cold: the case card, the hospital scene where the question
+    comes up, "Your call", the answer and the why, then one exam question with its rationale.
+    Runs SHORT_MIN..cap seconds (cap 90 for Facebook's Reels API); cut at a block edge so no line is chopped."""
+    blocks = ep.scenes
+    cards = [i for i, b in enumerate(blocks) if b["kind"] == "casecard"]
+    if not cards:
+        q = [b for b in blocks if b["kind"] == "quiz"]
+        if not q:
+            return 0.0, min(cap, 60.0)
+        b = q[min(which, len(q) - 1)]
+        return b["start"], min(cap, b["end"] - b["start"])
+    i0 = cards[min(which, len(cards) - 1)]
+    start, end = blocks[i0]["start"], blocks[i0]["end"]
+    for b in blocks[i0 + 1:]:
+        if b["kind"] in ("casecard", "teach", "end"):
+            break
+        if b["end"] - start > cap:
+            break
+        end = b["end"]
+        if b["kind"] == "quiz" and end - start >= SHORT_MIN:
+            break                               # one question answered is a complete Short
+    return start, max(min(cap, end - start), min(cap, SHORT_MIN))

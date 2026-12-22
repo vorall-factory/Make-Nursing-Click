@@ -1,0 +1,29 @@
+# Make Nursing Click engine - settings (edit on GitHub: pencil icon, then Commit)
+show:
+  title: "Make Nursing Click"
+  hospital: "St. Aurelia Medical Center"
+  city: "a US city"
+  unit: "5 East"
+
+schedule:   # OWNER RULE: 3 lessons a day, 7 days a week (5 AM, 12 PM, 7 PM New York) - locked in engine/main.py
+  timezone: "America/New_York"
+  slots: ["05:00", "12:00", "19:00"]
+  minutes: 17                     # target lesson length (15-20 min)
+
+# OWNER RULE - TAGS: 400-450 characters of tags on every lesson; these fill the space
+tag_fill: ["make nursing click", "nursing school", "nursing student", "nclex review", "nclex questions", "nclex rn",
+           "nursing lecture", "nursing school study", "nursing made easy", "nursing animation", "nurse life",
+           "new grad nurse", "pharmacology nursing", "med surg nursing", "fundamentals of nursing", "nursing exam",
+           "prioritization nursing", "delegation nursing", "nursing case study", "nclex practice questions",
+           "nursing tips", "study with me nursing", "registered nurse", "nursing school tips", "ATI review",
+           "HESI review", "nursing concepts", "think like a nurse"]
+
+# OWNER RULE - ADS & MID-ROLLS: the bot does NOT handle monetization; the owner sets it in YouTube Studio.
+gemini_model: "gemini-flash-latest"
+alert_email: "jimmy@voralltech.com"
+drive_folder: "Make Nursing Click"   # created in My Drive: state, bible, drafts
+fps: 24
+comments:
+  days: ["Mon", "Wed", "Fri"]   # OWNER RULE: 3 times a week
+  max_per_run: 15               # OWNER RULE: 15 replies per reply day
+  backlog_months: 6

@@ -1,0 +1,39 @@
+name: Make Nursing Click comments
+
+on:
+  schedule:
+    - cron: "53 2 * * 2,4,6"   # Mon, Wed, Fri 9:53 PM New York (UTC is already the next day)
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: "Show the replies it would post, without posting"
+        type: boolean
+        default: true
+
+concurrency:
+  group: comments
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -q requests PyYAML google-api-python-client google-auth
+      - name: Answer comments
+        run: |
+          ARGS=""
+          [ "${{ inputs.preview }}" = "true" ] && ARGS="--preview"
+          python -m engine.comments $ARGS

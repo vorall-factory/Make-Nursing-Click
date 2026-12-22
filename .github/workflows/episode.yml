@@ -1,0 +1,72 @@
+name: Make Nursing Click lesson
+
+on:
+  schedule:                   # each run makes the next open slot (5 AM / 12 PM / 7 PM), up to 2 days ahead
+    - cron: "17 2 * * *"      # 9:17 PM New York (winter)
+    - cron: "17 6 * * *"      # 1:17 AM
+    - cron: "17 10 * * *"     # 5:17 AM
+    - cron: "17 14 * * *"     # 9:17 AM
+    - cron: "17 18 * * *"     # 1:17 PM
+    - cron: "17 22 * * *"     # 5:17 PM
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = render a preview (no upload) · publish_now = upload and go public in ~20 min · normal = next open slot · check = test logins"
+        type: choice
+        options: [test, normal, publish_now, check]
+        default: test
+      seconds:
+        description: "Test only: render just the first N seconds (empty = whole episode)"
+        default: ""
+      rewrite:
+        description: "Ignore the saved draft and write this lesson again"
+        type: boolean
+        default: false
+
+concurrency:
+  group: episode
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    env:
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/huggingface
+          key: kokoro-82m-v1
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg libcairo2 fonts-inter > /dev/null
+          pip install -q "torch<2.10" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements.txt
+          pip uninstall -y -q spacy-curated-transformers curated-transformers curated-tokenizers || true
+      - name: Make the lesson
+        run: |
+          MODE="${{ inputs.mode }}"
+          [ -z "$MODE" ] && MODE=normal
+          ARGS=""
+          [ "$MODE" = "test" ] && ARGS="--dry-run"
+          [ "$MODE" = "publish_now" ] && ARGS="--publish-now"
+          [ "$MODE" = "check" ] && ARGS="--check"
+          [ -n "${{ inputs.seconds }}" ] && ARGS="$ARGS --seconds ${{ inputs.seconds }}"
+          [ "${{ inputs.rewrite }}" = "true" ] && ARGS="$ARGS --rewrite"
+          python -m engine.main $ARGS
+      - uses: actions/upload-artifact@v6
+        if: ${{ inputs.mode == 'test' }}
+        with:
+          name: preview
+          path: out/
