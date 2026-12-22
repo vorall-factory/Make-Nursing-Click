@@ -11,7 +11,16 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from engine import episode, google_io, instagram, lesson, main, vertical  # noqa: E402
+import numpy as np  # noqa: E402
+from engine import episode, google_io, instagram, lesson, main, vertical, voices  # noqa: E402
+
+
+def quick(text, voice, speed=1.0, style="say"):          # as long as a real voice, but silent: the test stays short
+    w = str(text).split()
+    return np.zeros(int(voices.SR * max(0.6, len(w) * 0.36)), np.float32), [(x, i * 0.36, i * 0.36 + 0.33) for i, x in enumerate(w)]
+
+
+voices.speak = quick
 
 OUT = tempfile.mkdtemp()
 tried = False
