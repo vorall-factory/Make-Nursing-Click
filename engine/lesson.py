@@ -154,7 +154,7 @@ CAST = [
      "spec": {"build": "male", "skin": "#c68a62", "hair": "fade", "hair_color": "#20140e", "outfit": "scrubs",
               "top": "#3f7f6a", "bottom": "#3f7f6a", "shoes": "#2b2f36", "extras": ["steth", "badge", "watch"]}},
     {"id": "priya", "name": "Priya", "role": "experienced med-surg nurse, calm and precise",
-     "voice": "af_nicole", "speed": 1.0, "color": "#7d5ba6",
+     "voice": "af_heart", "speed": 1.0, "color": "#7d5ba6",
      "spec": {"build": "slim", "skin": "#a46f4c", "hair": "ponytail", "hair_color": "#120c0a", "outfit": "scrubs",
               "top": "#6b4fa0", "bottom": "#6b4fa0", "shoes": "#2e2a3a", "extras": ["badge", "studs", "watch"]}},
     {"id": "tasha", "name": "Tasha", "role": "charge nurse, practical, protects patients and staff",
@@ -219,6 +219,8 @@ def _cast_text(extra: list | None = None) -> str:
     return "; ".join(f"{c['id']} = {c['name']} ({c['role']})" for c in CAST + list(extra or []))
 
 
+BANNED_VOICES = {"af_nicole"}      # owner rule (Dec 22 2026): never used again, by anyone
+STAND_IN_VOICE = "af_heart"        # what plays instead if a banned voice ever turns up (an old saved file, a guest)
 PATIENT_VOICES = {"female": ["af_kore", "af_nova", "af_river", "bf_emma", "af_jessica"],
                   "male": ["am_adam", "am_fenrir", "am_puck", "bm_lewis", "bm_daniel"]}
 

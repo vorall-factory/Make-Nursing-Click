@@ -23,7 +23,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from . import clinical, moments, puppet, sets, sound, voices
 from .story import NARRATOR, parse_clock
-from .lesson import CLASSES
+from .lesson import BANNED_VOICES, CLASSES, STAND_IN_VOICE
 
 CLASS_NAMES = {k: v[0] for k, v in CLASSES.items()}
 
@@ -333,7 +333,8 @@ class Episode:
         if who == NARRATOR:
             return self.b.get("narrator_voice", "bm_george"), 1.0
         c = self.chars[who]
-        return c.get("voice", "af_bella"), c.get("speed", 1.0)
+        voice = c.get("voice", "af_bella")
+        return (STAND_IN_VOICE if voice in BANNED_VOICES else voice), c.get("speed", 1.0)
 
     # -- "show what is narrated": pick a set / characters for a narrator line
     _PLACE_WORDS = {"er bay": ("emergency", " er ", "triage", "ambulance", "trauma bay", "waiting room"),

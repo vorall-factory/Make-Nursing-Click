@@ -192,6 +192,7 @@ def run_website(args, cfg: dict, model: str, drive, folder, read, write, local: 
     bible = read("bible.json", None)               # read only: the public runs own the bible and the story
     if not isinstance(bible, dict) or not bible.get("characters"):
         bible = lesson.new_bible(cfg["show"])
+    bible["characters"] = lesson.new_bible(cfg["show"])["characters"]   # voices and looks always from the code
     draft_name = f"draft_website_{day}.json"
     script = None if args.rewrite else read(draft_name, None)
     if isinstance(script, dict) and script.get("format") != lesson.FORMAT:
