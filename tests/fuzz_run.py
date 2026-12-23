@@ -101,7 +101,11 @@ _c = lesson._clean_case({"scenes": [[{"who": "tasha", "what": "Tasha walks up wi
                                      {"who": "narrator", "text": "Look here.", "moment": {"type": "custom", "picture": "A clean blue chart"}}]]}, dict(_plan), _pat)
 assert _c["scenes"][0]["lines"][0]["who"] == "narrator", "a stage direction must never be spoken by the character"
 assert _c["scenes"][0]["lines"][1]["picture"] == "A clean blue chart"
-import inspect  # noqa: E402
-assert "{LINE_SHAPE}" in inspect.getsource(lesson.write_case) and '"lines": [' in inspect.getsource(lesson.write_case), "the writer must be told the layout"
+_sent = []
+_real, lesson._ask = lesson._ask, lambda prompt, *a, **k: _sent.append(prompt) or {"scenes": [_said("text")], "questions": []}
+lesson.write_case({"title": "T", "topic": "t"}, {"title": "C", "class": "medsurg", "set": "patient_room", "nurse": "jordan", "helper": "mike",
+                                                 "patient": {"name": "Mrs. Clara Higgins", "age": 70, "sex": "female", "story": "short of breath"}, "steps": []}, 0, "m")
+lesson._ask = _real
+assert '"lines": [' in _sent[0] and '"text": "' in _sent[0] and "a coworker id|patient1|narrator" in _sent[0], "the writer must be told the layout, and that the patient talks"
 print("[fuzz] every known layout is read")
 sys.exit(1 if broken else 0)
