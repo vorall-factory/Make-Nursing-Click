@@ -200,4 +200,30 @@ for course, (_, topics) in curriculum.PROGRAM.items():
     for topic in topics:
         for n in range(3):
             assert len(instagram.hashtags(instagram.facts({"title": "x", "curriculum_topic": topic, "classes": [course]}), n)) == 5
+# the website's list of free lessons: only public ones, written once, again only after a change, never doubled
+from engine import site  # noqa: E402
+import datetime as _d, json as _j  # noqa: E402,E401
+_now = _d.datetime(2026, 12, 23, 18, tzinfo=_d.timezone.utc)
+_h = [{"n": 1, "video_id": "a" * 11, "title": "One", "classes": ["pharm"], "curriculum_topic": "beta blockers", "publish_at": "2026-12-22T05:00:00-05:00"},
+      {"n": 2, "video_id": "b" * 11, "title": "Two", "classes": ["peds"], "curriculum_topic": "cystic fibrosis", "publish_at": "2026-12-24T05:00:00-05:00"},
+      {"n": 3, "title": "no video"}, {"n": 4, "video_id": "c" * 11, "publish_at": "bad"}]
+_rel, _sent = {}, []
+class _R:
+    def __init__(self, code, body=None): self.status_code, self._b, self.text = code, body, ""
+    def json(self): return self._b
+def _fake(method, url, **k):
+    if method == "GET":
+        return _R(200, _rel) if _rel else _R(404)
+    if method == "DELETE":
+        _rel["assets"] = []; return _R(204)
+    if url == "/releases":
+        _rel.update(upload_url="https://up/x{?name}", assets=[]); return _R(201, _rel)
+    _sent.append(_j.loads(k["data"])); _rel["assets"] = [{"id": 1, "name": k["params"]["name"], "label": k["params"]["label"]}]; return _R(201, {})
+_real, instagram._gh = instagram._gh, _fake
+try:
+    assert site.update(_h, _now) and [x["id"] for x in _sent[-1]] == ["a" * 11] and not site.update(_h, _now)
+    assert site.update(_h, _now + _d.timedelta(days=1)) and [x["id"] for x in _sent[-1]] == ["b" * 11, "a" * 11] and len(_sent) == 2 and len(_rel["assets"]) == 1
+    assert not site.update([], _now)
+finally:
+    instagram._gh = _real
 print("[check] Instagram and Facebook all good")

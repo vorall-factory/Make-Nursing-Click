@@ -361,6 +361,12 @@ def run(check: bool = False) -> int:
     q = drive.read_json(folder, QUEUE, {}) or {}
     old = [i for i in q.get("waiting", []) if now - dt.datetime.fromisoformat(i["post_after"]) > dt.timedelta(days=STALE_DAYS)]
     history = (drive.read_json(folder, "state.json", {}) or {}).get("history", [])
+    if os.environ.get("GITHUB_TOKEN"):
+        try:                                     # the website's list of free lessons; never stops a post
+            from engine import site
+            site.update(history, now)
+        except Exception as e:
+            print(f"[site] the website list was not updated ({str(e)[:150]})")
     item = f = None
     for i in due(dict(q, waiting=[i for i in q.get("waiting", []) if i not in old]), now):
         f = i.get("facts") or old_facts(i, history)
