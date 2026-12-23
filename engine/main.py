@@ -133,8 +133,13 @@ def check_logins() -> int:
         ok = False
         print(f"[check] YouTube login FAILED: {e}")
     try:
-        google_io.Drive().find_folder("root-check-nothing")
+        drive = google_io.Drive()
         print("[check] Drive login OK")
+        folder, yt = drive.ensure_folder(load_cfg()["drive_folder"], "root"), google_io.YouTube(YT_SECRET)
+        for name, key in (("state.json", "n"), ("website_state.json", "day")):      # no library links here: this log is public
+            for h in (drive.read_json(folder, name, None) or {}).get("history", []):
+                there = [yt.status(v).get("privacyStatus", "DELETED") if v else "none" for v in (h.get("video_id"), h.get("short_id"))]
+                print(f"[check] {'lesson' if key == 'n' else 'library'} {h.get(key)} {h.get('publish_at', '')}: video {there[0]}, Short {there[1]}")
     except Exception as e:
         ok = False
         print(f"[check] Drive login FAILED: {e}")
@@ -426,11 +431,11 @@ def remake(args, cfg: dict, model: str, drive, folder, read, write, write_state,
     if args.take_down and yt and not web and slot < dt.datetime.now(dt.timezone.utc):
         for v in filter(None, (entry["video_id"], entry.get("short_id"))):
             yt.retire(v)
-            print(f"[remake] {v} is now {yt.status(v).get('privacyStatus')}")
+            print(f"[remake] {v} is now {yt.status(v).get('privacyStatus', 'deleted')}")
 
-    # a lesson whose air time passed but that nobody can find on the channel (private or unlisted): it airs at a time of its own
+    # a lesson whose air time passed but that nobody can find on the channel (private, unlisted or deleted): it airs at a time of its own
     missed = bool(yt and not web and slot < dt.datetime.now(dt.timezone.utc)
-                  and yt.status(entry["video_id"]).get("privacyStatus") in ("private", "unlisted"))
+                  and yt.status(entry["video_id"]).get("privacyStatus") in (None, "private", "unlisted"))
     if missed:
         slot = extra_time(cfg, dt.datetime.now(dt.timezone.utc), [h.get("publish_at") for h in state["history"] if h is not entry])
         print(f"[remake] {kind} {n} never went public - the new one airs {slot:%a %b %d %I:%M %p}")
@@ -442,7 +447,7 @@ def remake(args, cfg: dict, model: str, drive, folder, read, write, write_state,
             return (slot - dt.datetime.now(dt.timezone.utc) > dt.timedelta(minutes=minutes)
                     and yt.status(entry["video_id"]).get("privacyStatus") != "public")
         left = slot - dt.datetime.now(dt.timezone.utc)
-        return left > dt.timedelta(minutes=minutes) and yt.status(entry["video_id"]).get("privacyStatus") == "private"
+        return left > dt.timedelta(minutes=minutes) and yt.status(entry["video_id"]).get("privacyStatus") in (None, "private")
 
     if yt and not can_swap(REMAKE_MIN + 60):
         raise SystemExit(f"[remake] {kind} {n} is public or airs too soon to make again - left as it is")

@@ -25,24 +25,27 @@ class Drive:
     def upload_file(self, f, path, name, mime): return "file:" + name
 
 
+MADE = []
+
+
 class YouTube:
     def __init__(self, env): pass
     def upload(self, path, meta, when, category_id="", notify=True):
         meta = google_io.safe_meta(meta)
         assert 400 <= google_io.tags_length(meta["tags"]) <= 450, "tags must be 400-450 characters"
-        vid = f"v{len(VIDEOS) + 1}"
+        vid = f"v{max([int(v[1:]) for v in VIDEOS if v[1:].isdigit()] or [0]) + len(MADE) + 1}"; MADE.append(vid)
         VIDEOS[vid] = {"title": meta["title"], "publishAt": when, "privacyStatus": "private" if when else "unlisted", "about": meta["description"]}
         return vid
     def set_thumbnail(self, *a): pass
     def ensure_playlist(self, title, *a, **k): LISTS.setdefault(title, []); return title
     def add_to_playlist(self, vid, pl): LISTS[pl].append(vid)
     def remove_from_playlist(self, vid, pl): LISTS[pl] = [v for v in LISTS[pl] if v != vid]
-    def status(self, vid): return VIDEOS[vid]
+    def status(self, vid): return VIDEOS.get(vid, {})
     def channel(self): return {}
     def video_at(self, when):
         z = when.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         return next(({"id": k, "title": v["title"]} for k, v in VIDEOS.items() if v["publishAt"] == z and "#shorts" not in v["title"]), None)
-    def retire(self, vid): VIDEOS[vid].update(privacyStatus="private", publishAt=None)
+    def retire(self, vid): VIDEOS.get(vid, {}).update(privacyStatus="private", publishAt=None)
 
 
 def answer(prompt, model="", temperature=1.0, light=False):
@@ -173,6 +176,9 @@ assert go(remake=2, take_down=True) == 0
 r2 = state()["history"][1]
 assert r2["video_id"] != v2 and VIDEOS[v2]["privacyStatus"] == VIDEOS[s2]["privacyStatus"] == "private"
 assert len({h["publish_at"] for h in state()["history"]}) == len(state()["history"]), "two lessons at the same time"
+del VIDEOS[r2["video_id"]], VIDEOS[r2["short_id"]]                                 # the owner deleted it himself: it can still be made again
+NOW[0] = max(NOW[0], dt.datetime.fromisoformat(r2["publish_at"]) + dt.timedelta(minutes=30))
+assert go(remake=2, take_down=True) == 0 and VIDEOS[state()["history"][1]["video_id"]]["publishAt"]
 free = dt.datetime(2026, 12, 23, 0, 10, tzinfo=NY)
 assert main.extra_time(main.load_cfg(), free).hour == 9
 assert main.extra_time(main.load_cfg(), free, ["2026-12-23T09:30:00-05:00"]) == dt.datetime(2026, 12, 23, 15, 30, tzinfo=NY)

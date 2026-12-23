@@ -254,13 +254,22 @@ class YouTube:
         return r["items"][0]["status"] if r.get("items") else {}
 
     def retire(self, video_id: str):
-        """Take a replaced video out of the way without deleting it: private, and its publish time removed."""
+        """Take a replaced video out of the way without deleting it: private, and its publish time removed. One the owner
+        already deleted is fine too."""
+        if not self.status(video_id):
+            print(f"[youtube] {video_id} was already deleted")
+            return
         self.svc.videos().update(part="status", body={"id": video_id, "status": {
             "privacyStatus": "private", "selfDeclaredMadeForKids": False}}).execute(num_retries=3)
 
     def in_playlist(self, video_id: str, playlist_id: str) -> list[str]:
         """The playlist entries that hold this video (empty: it is not in there)."""
-        r = self.svc.playlistItems().list(part="id", playlistId=playlist_id, videoId=video_id).execute(num_retries=3)
+        try:
+            r = self.svc.playlistItems().list(part="id", playlistId=playlist_id, videoId=video_id).execute(num_retries=3)
+        except Exception as e:
+            if "videoNotFound" in str(e):                    # a deleted video is in no playlist
+                return []
+            raise
         return [i["id"] for i in r.get("items", [])]
 
     def remove_from_playlist(self, video_id: str, playlist_id: str):
