@@ -215,15 +215,18 @@ def _fake(method, url, **k):
     if method == "GET":
         return _R(200, _rel) if _rel else _R(404)
     if method == "DELETE":
-        _rel["assets"] = []; return _R(204)
+        _rel["assets"] = [a for a in _rel["assets"] if a["id"] != url.split("/")[-1]]; return _R(204)
     if url == "/releases":
         _rel.update(upload_url="https://up/x{?name}", assets=[]); return _R(201, _rel)
-    _sent.append(_j.loads(k["data"])); _rel["assets"] = [{"id": 1, "name": k["params"]["name"], "label": k["params"]["label"]}]; return _R(201, {})
+    _sent.append((k["params"]["name"], _j.loads(k["data"]))); _rel["assets"].append({"id": k["params"]["name"], **k["params"]}); return _R(201, {})
+_lib = [{"video_id": "SECRETSECRE", "title": "Day 1 · ADPIE", "course": "fundamentals", "curriculum_topic": "the nursing process (ADPIE)", "minutes": 14.8, "questions": 12,
+         "pdf_file_id": "SECRETPDF", "mp4_file_id": "SECRETMP4", "big_idea": "SECRETANSWER", "replaced": ["SECRETOLD12"], "made": "2026-12-22T10:00:00+00:00"}]
 _real, instagram._gh = instagram._gh, _fake
 try:
-    assert site.update(_h, _now) and [x["id"] for x in _sent[-1]] == ["a" * 11] and not site.update(_h, _now)
-    assert site.update(_h, _now + _d.timedelta(days=1)) and [x["id"] for x in _sent[-1]] == ["b" * 11, "a" * 11] and len(_sent) == 2 and len(_rel["assets"]) == 1
-    assert not site.update([], _now)
+    assert site.update(_h, _lib, _now) == 2 and [x["id"] for x in dict(_sent)["lessons.json"]] == ["a" * 11] and site.update(_h, _lib, _now) == 0
+    assert dict(_sent)["library.json"][0]["title"] == "ADPIE" and "SECRET" not in _j.dumps(_sent), "a paid video's link must never be public"
+    assert site.update(_h, _lib, _now + _d.timedelta(days=1)) == 1 and [x["id"] for x in dict(_sent)["lessons.json"]] == ["b" * 11, "a" * 11] and len(_rel["assets"]) == 2
+    assert site.update(_h, [], _now + _d.timedelta(days=1)) == 0 and site.update([], [], _now) == 0
 finally:
     instagram._gh = _real
 print("[check] Instagram and Facebook all good")
