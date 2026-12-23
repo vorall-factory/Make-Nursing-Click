@@ -69,7 +69,8 @@ UNITS = [(r"\bbirth|pregnan|\blabor\b|postpartum|newborn|fetal|preeclampsia|obst
          (r"surger|surgical|post-op|pre-op|wound|ostomy|chest tube|joint replacement|fracture", ["#medsurgnurse", "#surgicalnurse"])]
 # no word of the topic says it: the course does
 COURSES = {"maternal": UNITS[0][1], "peds": UNITS[1][1], "mental": UNITS[3][1], "pharm": UNITS[6][1],
-           "leadership": UNITS[10][1], "community": ["#publichealthnurse", "#communityhealthnurse"]}
+           "leadership": UNITS[10][1], "community": ["#publichealthnurse", "#communityhealthnurse"],
+           "newgrad": ["#newgradnurse", "#nurseresidency"]}
 OTHER_UNIT = ["#medsurgnurse", "#bedsidenurse"]
 PLAIN = set(PEOPLE + POPULAR + EXAM) | {"#makenursingclick", "#shorts", "#nursing", "#nurse", "#reels"}
 

@@ -68,6 +68,12 @@ PROGRAM: dict[str, tuple[str, list[str]]] = {
         "prioritization: who do you see first", "delegation to LPNs and CNAs", "SBAR handoff", "speaking up about an unsafe order",
         "chain of command", "conflict on the unit", "staffing and assignments", "legal: negligence and malpractice",
         "scope of practice", "incident reports", "time management on a busy shift"]),
+    "newgrad": ("New Grad Nurse: the First Year", [   # owner rule (Dec 22, 2026): a class for new nurses
+        "your first shift as a new nurse", "a shift report that misses nothing", "calling the provider at 3 AM: what to have ready",
+        "planning your shift with 5 patients", "your first code blue: what the new nurse does", "when you do not know: asking for help safely",
+        "working with your preceptor", "charting that protects you and your patient", "your first medication error: what to do next",
+        "your first patient death", "answering an upset patient or family member", "handling incivility from a coworker",
+        "surviving night shift", "burnout and compassion fatigue in the first year", "when to call a rapid response as a new nurse"]),
 }
 
 # NCLEX test plan (client needs) - each lesson names the one it trains
