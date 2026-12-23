@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "check = prove Instagram is connected (posts nothing) · post = post the Reel that is due"
+        description: "check = prove Instagram is connected (posts nothing) · post = post the video that is due · try_facebook = hidden 2:50 test on the Page, removed again"
         type: choice
-        options: [check, post]
+        options: [check, post, try_facebook]
         default: check
 
 concurrency:
@@ -41,4 +41,5 @@ jobs:
         run: |
           ARGS=""
           [ "${{ inputs.mode }}" = "check" ] && ARGS="--check"
+          [ "${{ inputs.mode }}" = "try_facebook" ] && { pip install -q imageio-ffmpeg; ARGS="--try-facebook"; }
           python -m engine.instagram $ARGS

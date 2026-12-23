@@ -61,21 +61,30 @@ assert not hasattr(episode, "short") and not hasattr(episode, "short_window"), "
 code = open(os.path.join(ROOT, "engine", "main.py")).read()
 assert code.count("vertical_cut(ep, script, wav,") == 2 and code.count("post_short(yt, ep, script, wav,") == 2, "every Short goes through the vertical edition"
 
-# captions: 5 hashtags at most, a school among them, the way to YouTube, never too long
-seen = set()
-for n in range(40):
-    c = instagram.caption({"title": "T", "curriculum_topic": "Sepsis care", "youtube": {"short_hook": "Fever and confusion?", "hashtags": ["#Sepsis", "#NCLEX"],
-                                                                                       "description": "You meet Mrs. Lee. " * 40}}, n)
-    tags = re.findall(r"#\w+", c)
-    assert len(tags) == 5 == len(set(tags)) and "#sepsis" in tags and len(c) <= 2200, c
-    assert "YouTube" in c and "Columbia" in c and "NYU Rory Meyers" in c and "not affiliated" in c
-    seen |= set(tags)
-assert {"#columbianursing", "#cumc", "#nyunursing", "#rorymeyers", "#newgradnurse", "#nursingstudent"} <= seen
-assert len(re.findall(r"#\w+", instagram.caption({"title": "T"}, 1))) == 5
+# captions: 5 hashtags on Instagram, 10 on Facebook, a home school in each, the way to YouTube, never too long
+seen = {False: set(), True: set()}
+F = instagram.facts({"title": "ER triage", "curriculum_topic": "ER triage: who gets seen first", "youtube": {
+    "short_hook": "Who goes first?", "hashtags": ["#Triage", "#NCLEX"], "description": "You meet Mrs. Lee. " * 40}}, "abc123")
+for n in range(60):
+    for fb in (False, True):
+        c = instagram.caption(F, n, fb)
+        tags = re.findall(r"#\w+", c)
+        assert len(tags) == (10 if fb else 5) == len(set(tags)) and len(c) <= 2200, c
+        assert {"#ednurse", "#ernurse"} & set(tags) and {t for _, t in instagram.HOME} & set(tags), tags
+        assert "YouTube" in c and "Columbia" in c and "NYU Rory Meyers" in c and "not affiliated" in c
+        assert ("https://youtu.be/abc123" in c) == fb and (not fb or not any("instagram" in t for t in tags))
+        seen[fb] |= set(tags)
+for fb in (False, True):
+    assert {t for _, t in instagram.SCHOOLS} | {t for _, t in instagram.HOME} | {"#newgradnurse", "#nursingstudent"} <= seen[fb], "a school never gets its turn"
+tag = lambda topic: instagram.hashtags(instagram.facts({"title": topic}), 0)[0]
+assert [tag(x) for x in ("Septic shock bundle", "Newborn care", "Insulin dosage", "Delegation", "Edema and fluid")] == [
+    "#icunurse", "#laboranddeliverynurse", "#nursingpharmacology", "#medsurgnurse", "#medsurgnurse"]
+old = instagram.old_facts({"n": 5, "caption": "Master ER Triage 🩺\n\nThree cases.\n\nAsk\n\nWay\n\n#a"}, [{"n": 5, "video_id": "v5", "title": "ER Triage"}])
+assert (old["hook"], old["about"], old["video_id"]) == ("Master ER Triage", "Three cases.", "v5")
 
-# the poster
-FILES, POSTS, MAIL, GONE = {}, [], [], []
-MODE = {"fail": 0}
+# the poster: two places, each posted once
+FILES, IG, FB, MAIL, GONE = {}, [], [], [], []
+MODE = {"ig": 0, "fb": 0}                     # 1 = refused, 2 = it did post, but the answer got lost
 
 
 class Drive:
@@ -87,21 +96,32 @@ class Drive:
     def delete(self, i): GONE.append(i)
 
 
+def put(where, name, text):
+    if MODE[name] != 1:
+        where.append(text)
+    if MODE[name]:
+        raise RuntimeError(f"Meta {name}: 500")
+
+
 def call(self, method, path, **k):
     if path == "me":
         return {"name": "Make Nursing Click", "id": "1", "instagram_business_account": {"id": "9", "username": "makenursingclick"}}
     if path == "9/media" and method == "GET":
-        return {"data": [{"caption": c, "permalink": "old-link"} for c in POSTS]}
+        return {"data": [{"caption": c, "permalink": "old-link"} for c in IG]}
+    if path == "1/videos" and method == "GET":
+        return {"data": [{"description": c, "permalink_url": "/old"} for c in FB]}
+    if path == "1/videos":
+        put(FB, "fb", k["description"])
+        return {"id": "f1"}
+    if path == "f1":
+        return {"status": {"video_status": "ready"}, "permalink_url": "/reel/1", "length": 150}
     if path == "9/media":
         self.text = k["caption"]
         return {"id": "c1"}
     if path == "c1":
         return {"status_code": "FINISHED"}
     if path == "9/media_publish":
-        if MODE["fail"] != 1:                # 2 = it did post, but the answer got lost
-            POSTS.append(self.text)
-        if MODE["fail"]:
-            raise RuntimeError("Instagram media_publish: 500")
+        put(IG, "ig", self.text)
         return {"id": "p1"}
     return {"permalink": "https://www.instagram.com/reel/x/"}
 
@@ -124,22 +144,24 @@ os.environ.pop("META_MNC_TOKEN", None)
 assert instagram.run() == 0 and instagram.run(check=True) == 1       # not connected: quiet, and the check says so
 os.environ["META_MNC_TOKEN"] = "t"
 for n, h in ((1, -30), (2, -20), (3, 5)):
-    instagram.queue(Drive(), "f", S(n), n, "x.mp4", now + dt.timedelta(hours=h))
+    instagram.queue(Drive(), "f", S(n), n, "x.mp4", now + dt.timedelta(hours=h), f"yt{n}")
 instagram.queue(Drive(), "f", S(2), 2, "x.mp4", now - dt.timedelta(hours=20))
 assert [i["n"] for i in q()["waiting"]] == [1, 2, 3], "a lesson made again must replace its own Reel"
-assert instagram.run() == 0 and len(POSTS) == 1 and GONE == ["reel_lesson_0001.mp4"]
-assert instagram.run() == 0 and len(POSTS) == 1, "two Reels too close together"
-rest(); MODE["fail"] = 2
+assert instagram.run() == 0 and (len(IG), len(FB)) == (1, 1) and GONE == ["reel_lesson_0001.mp4"]
+assert "youtu.be/yt1" in FB[0] and "youtu.be" not in IG[0]
+assert instagram.run() == 0 and len(IG) == 1, "two posts too close together"
+rest(); MODE.update(ig=2, fb=0)               # Instagram's answer got lost, Facebook was fine
 instagram.run()
-assert len(POSTS) == 2 and q()["waiting"][0]["tries"] == 1
-MODE["fail"] = 0
+assert (len(IG), len(FB)) == (2, 2) and q()["waiting"][0]["tries"] == 1 and list(q()["waiting"][0]["links"]) == ["facebook"]
+MODE.update(ig=0)
 instagram.run()
-assert len(POSTS) == 2 and q()["posted"][-1] == dict(q()["posted"][-1], n=2, link="old-link"), "posted twice"
+assert (len(IG), len(FB)) == (2, 2) and q()["posted"][-1]["links"]["instagram"] == "old-link", "posted twice"
 rest(); instagram.run()
-assert len(POSTS) == 2, "posted before its time"
+assert len(IG) == 2, "posted before its time"
 instagram.queue(Drive(), "f", S(1), 1, "x.mp4", now)
 assert [i["n"] for i in q()["waiting"]] == [3], "a posted lesson must not come back"
-instagram.queue(Drive(), "f", S(4), 4, "x.mp4", now - dt.timedelta(hours=3)); MODE["fail"] = 1
+instagram.queue(Drive(), "f", S(4), 4, "x.mp4", now - dt.timedelta(hours=3)); MODE.update(fb=1)       # Facebook refuses, Instagram works
 codes = [instagram.run() for _ in range(4)]
-assert codes == [0, 0, 0, 1] and [i["n"] for i in q()["waiting"]] == [3] and len(MAIL) == 2, (codes, len(MAIL))
-print("[check] Instagram all good")
+assert codes == [0, 0, 0, 1] and (len(IG), len(FB)) == (3, 2) and [i["n"] for i in q()["waiting"]] == [3] and len(MAIL) == 2, (codes, len(MAIL))
+assert q()["posted"][-1]["n"] == 4 and list(q()["posted"][-1]["links"]) == ["instagram"]
+print("[check] Instagram and Facebook all good")

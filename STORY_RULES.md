@@ -15,6 +15,10 @@ changes, change the code named beside it and this page together. Do not copy rul
   most 2:50 - title on top, two people at a time, big word-by-word captions above the app's buttons, "Your call", one exam
   question with countdown, answer and why, then "Watch the full lesson, free on YouTube". Never a crop of the wide video.
   The tests fail if this changes.
+- **Instagram and Facebook (Dec 22, 2026):** the same vertical video goes to both about an hour after the lesson, always leading
+  to YouTube (Facebook gets the direct link). Strong nursing hashtags on both: the major schools (Columbia, NYU, Johns Hopkins,
+  Yale, Penn, Duke, Emory ...), the unit (ED nurse, ICU nurse ...), new grads and the NCLEX, rotating: 5 on Instagram (its
+  limit), 10 on Facebook. The lists are at the top of `engine/instagram.py`.
 - Works up to 2 days ahead. Topics follow the program list in `curriculum.py`; none repeats until all are taught.
 - One members' study day a day: unlisted, about 12 minutes, no Short, with a practice PDF.
 - Comments: Monday, Wednesday, Friday, up to 15 replies. Personal health questions go to the owner, never answered.

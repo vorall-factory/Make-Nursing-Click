@@ -380,7 +380,7 @@ def post_short(yt, ep, script: dict, wav: str, vid: str, slot: dt.datetime, tags
             "tags": tags}
     if shelf:
         try:                                     # Instagram never stops the YouTube side
-            instagram.queue(*shelf, script, int(script["n"]), sm, slot)
+            instagram.queue(*shelf, script, int(script["n"]), sm, slot, vid)
         except Exception as e:
             print("[instagram] Reel not saved:", e)
     sid = yt.upload(sm, meta, spub.strftime("%Y-%m-%dT%H:%M:%SZ"), category_id="27", notify=False)
@@ -630,7 +630,7 @@ def run(args) -> int:
                 shutil.copy(src, os.path.join(local, name))
             if not args.seconds:
                 vertical_cut(ep, script, wav, os.path.join(local, f"short_{n}.mp4"))
-                open(os.path.join(local, f"instagram_{n}.txt"), "w").write(instagram.caption(script, n))
+                open(os.path.join(local, f"instagram_{n}.txt"), "w").write("\n\n=== FACEBOOK ===\n\n".join(instagram.caption(instagram.facts(script, vid_or), n, f) for f, vid_or in ((False, ""), (True, "VIDEO_ID"))))
             json.dump(script, open(os.path.join(local, f"script_{n}.json"), "w"), indent=1, ensure_ascii=False)
             print(f"[engine] dry run done: out/lesson_{n}.mp4 ({ep.total / 60:.1f} min)")
             return 0
