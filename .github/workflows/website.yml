@@ -1,15 +1,19 @@
-name: Make Nursing Click website study day
+name: Make Nursing Click library video
 
-# OWNER RULE: one members' study day a day (unlisted video + practice PDF), filed by course for the website library.
-# The second run is a backup: if today's study day already exists it does nothing.
+# OWNER RULE: 3 library videos a day (unlisted video + refresher and questions PDF), filed by class for the website.
+# Each run makes one. There are 5 runs, so a failed one or one that waits for its clinical review is caught up; when the
+# day's 3 are there, a run does nothing.
 on:
   schedule:
-    - cron: "23 8 * * *"      # 3:23 AM New York (winter)
-    - cron: "23 15 * * *"     # 10:23 AM backup
+    - cron: "23 8 * * *"      # 3:23 AM New York (winter) - Gemini's free day starts at 3 AM
+    - cron: "23 12 * * *"     # 7:23 AM
+    - cron: "23 16 * * *"     # 11:23 AM
+    - cron: "23 20 * * *"     # 3:23 PM
+    - cron: "23 0 * * *"      # 7:23 PM
   workflow_dispatch:
     inputs:
       mode:
-        description: "test = render a preview with its PDF (no upload) · normal = make today's study day"
+        description: "test = render a preview with its PDF (no upload) · normal = make the next library video"
         type: choice
         options: [test, normal]
         default: test
@@ -17,7 +21,7 @@ on:
         description: "Test only: render just the first N seconds (empty = whole video)"
         default: ""
       rewrite:
-        description: "Ignore the saved draft and write this study day again"
+        description: "Ignore the saved draft and write this library video again"
         type: boolean
         default: false
       remake:
@@ -73,7 +77,7 @@ jobs:
           [KPipeline(lang_code=c, repo_id='hexgrad/Kokoro-82M') for c in 'ab']" && break
             echo "voice download stopped - trying again"; sleep 30
           done
-      - name: Make the study day
+      - name: Make the library video
         env:
           REMAKE: ${{ inputs.remake }}
         run: |

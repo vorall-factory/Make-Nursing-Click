@@ -66,9 +66,11 @@ Q = lambda i, sata=False: {"stem": f"Question {i}: a resident at Willow Creek ha
      "options": ["Massage the reddened area to restore blood flow", "Float the heels off the bed with a pillow under the calves", "Apply a warm pack for 20 minutes", "Document the finding and recheck next shift"] + (["Reposition at least every 2 hours"] if sata else []),
      "answers": [1, 4] if sata else [1], "sata": sata, "rationale": "Offloading removes the pressure that is damaging the tissue; it is the first priority.",
      "why_not": ["Massage can tear fragile tissue.", "", "Heat raises tissue oxygen demand.", "Waiting lets the injury progress."] + ([""] if sata else [])}
+NOTES = {"big_idea": "Pressure damages skin; take the pressure off first.", "know": ["Stage 1 is red skin that does not turn white when you press it & stays warm"] * 7,
+         "first": ["Take the pressure off", "Look at all bony areas", "Tell the provider"], "call": ["Open skin", "Pus or fever"], "traps": ["Massaging red skin", "Waiting for the next shift"]}
 def fake2(prompt, model, temperature=0.9, key=None, strong=False):
     if "practice set" in prompt or "Review this practice set" in prompt:
-        return {"questions": [Q(i, i in (4, 8, 11)) for i in range(1, 13)]}
+        return {"questions": [Q(i, i in (4, 8, 11)) for i in range(1, 13)], "refresher": NOTES}
     if "key points" in prompt:
         return {"lines": [{"who": "marsha", "text": "Here are the key points to remember for the exam. Key point one: offload the heel."}]}
     return fake_ask(prompt, model, temperature, key)
@@ -128,8 +130,10 @@ for website in (False, True):
     assert any(q["type"] == "sata" for c in script["cases"] for q in c["questions"]), "no select-all question"
     if website:
         assert script["website"] and len(script["cases"]) == 2 and script["classes"] == [script["course"]]
-        n = practice.make_practice(1, script, "x", os.path.join(OUT, "day1.pdf"))
-        assert n >= practice.MIN_QUESTIONS, "practice set too small"
+        got = practice.write_set(script, "x")
+        practice.build_pdf(script, got["questions"], got["refresher"], os.path.join(OUT, "library.pdf"))
+        assert len(got["questions"]) >= practice.MIN_QUESTIONS and got["refresher"]["know"], "practice set too small"
+        assert not practice._clean_notes({"big_idea": "x"}) and not practice._clean_notes(["bad"]) and not practice._clean_notes({"know": 3})
     main.prepare_pictures(script, bible, "x")
     ep = episode.Episode(script, bible, 24).build()
     wav, mp4 = os.path.join(OUT, f"{website}.wav"), os.path.join(OUT, f"{website}.mp4")

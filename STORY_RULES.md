@@ -20,7 +20,9 @@ changes, change the code named beside it and this page together. Do not copy rul
   Yale, Penn, Duke, Emory ...), the unit (ED nurse, ICU nurse ...), new grads and the NCLEX, rotating: 5 on Instagram (its
   limit), 10 on Facebook. The lists are at the top of `engine/instagram.py`.
 - Works up to 2 days ahead. Topics follow the program list in `curriculum.py`; none repeats until all are taught.
-- One members' study day a day: unlisted, about 12 minutes, no Short, with a practice PDF.
+- **3 library videos a day (Dec 22, 2026)**, next to the 3 public lessons: unlisted, about 12 minutes, no Short, each with a PDF
+  (one-page refresher, 12 quick questions, answers). No "Day 1, Day 2": paying students pick any topic. Fundamentals,
+  Pharmacology and Med-Surg are filled first. Nothing goes in before the best Gemini model has checked all of it.
 - Comments: Monday, Wednesday, Friday, up to 15 replies. Personal health questions go to the owner, never answered.
 
 ## Stories (`lesson.py`)

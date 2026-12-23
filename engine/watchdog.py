@@ -3,7 +3,7 @@
 1. Asks YouTube directly whether the next lesson slot (5 AM, 12 PM or 7 PM New York) has its video scheduled.
 2. If one is missing and the bot is not already working on it, it starts the bot again by itself.
 3. Lists any run of this bot that failed in the last 24 hours.
-4. From 1 PM New York: checks that today's website study day was made, and starts it if it was not.
+4. From 1 PM New York: checks that the day's library videos are on pace, and starts a run if they are not.
 5. Emails a report whenever something was wrong (and what it did about it). Silent when all is well.
 """
 from __future__ import annotations
@@ -155,19 +155,19 @@ def run(bot: str, channels: list[tuple[str, object]], workflow: str, inputs_for,
     return 0
 
 
-def website_missing(read_state, now: dt.datetime | None = None) -> list[str]:
-    """After both of the day's website runs had their chance: is today's study day in website_state.json?"""
+def website_missing(read_state, now: dt.datetime | None = None, a_day: int = 3) -> list[str]:
+    """Is the library on pace for its 3 videos today? One should be there by 1 PM and two by 6 PM; the late runs can still catch
+    up. Only a day with none at all is worth an email: a video that waits for its clinical review is not an error."""
     local = (now or dt.datetime.now(dt.timezone.utc)).astimezone(NY)
-    if local.hour < 13:
+    want = 0 if local.hour < 13 else 1 if local.hour < 18 else a_day - 1
+    made = sum(1 for h in (read_state() or {}).get("history", []) if h.get("date") == local.date().isoformat())
+    if made >= want:
+        print(f"[watchdog] library videos today: {made} - OK")
         return []
-    days = [h.get("date") for h in (read_state() or {}).get("history", [])]
-    if local.date().isoformat() in days:
-        print("[watchdog] website study day: OK")
-        return []
-    if busy("website.yml"):
-        return ["Today's website study day is not finished yet - the bot is already working on it."]
-    start("website.yml", {"mode": "normal"})
-    return ["Today's website study day was missing - the watchdog started it again."]
+    if not busy("website.yml"):
+        start("website.yml", {"mode": "normal"})
+    print(f"[watchdog] library videos today: {made} - a run is on it")
+    return ["No library video was made yet today - the bot is working on it."] if made == 0 else []
 
 
 if __name__ == "__main__":

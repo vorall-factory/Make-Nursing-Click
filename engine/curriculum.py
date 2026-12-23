@@ -100,6 +100,23 @@ def next_topic(done: list[str]) -> tuple[str, str]:
     return "fundamentals", PROGRAM["fundamentals"][1][0]
 
 
+# OWNER RULE (Dec 22, 2026): the paid library opens with full shelves in the classes students struggle with most
+LIBRARY_FIRST = ("fundamentals", "pharm", "medsurg")
+
+
+def library_topic(done: list[str]) -> tuple[str, str]:
+    """What the next library video teaches: the three first classes in turn until every topic of theirs is there, then the
+    others, evenly. When the whole program is there, next_topic starts a new round."""
+    have = Counter(done)
+    for group in (LIBRARY_FIRST, tuple(k for k in PROGRAM if k not in LIBRARY_FIRST)):
+        left = {k: [t for t in PROGRAM[k][1] if not have.get(t)] for k in group}
+        open_ = [k for k in group if left[k]]
+        if open_:
+            key = min(open_, key=lambda k: (len(PROGRAM[k][1]) - len(left[k]), group.index(k)))
+            return key, left[key][0]
+    return next_topic(done)
+
+
 def coverage(done: list[str]) -> str:
     """One line for the email report: how much of the program has been taught."""
     total = sum(len(t) for _, t in PROGRAM.values())

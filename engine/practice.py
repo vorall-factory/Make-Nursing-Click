@@ -1,6 +1,6 @@
-"""The daily practice-question PDF for the members' website (one per website study day, same topic as the video).
+"""The refresher + quick questions PDF of each library video (same topic as the video).
 
-make_practice(day, script, model, path) -> number of questions in the PDF
+write_set(script, model) -> the questions and the one-page refresher, reviewed; build_pdf(...) -> the PDF
   1. Gemini writes NCLEX-style questions on the day's topic (own words, never copied from a real test bank)
   2. a separate strict faculty review fixes or removes anything wrong or ambiguous (same rule as the video cases)
   3. the PDF: questions first (room to answer), then the answer key with a short rationale for every option
@@ -19,7 +19,7 @@ from reportlab.lib.units import inch
 from reportlab.platypus import KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from xml.sax.saxutils import escape
 
-from . import curriculum
+from . import curriculum, gemini
 from .lesson import CLASSES, _ask, _j
 
 N_QUESTIONS = 12
@@ -32,28 +32,35 @@ LETTERS = "ABCDEF"
 
 # ---------------------------------------------------------------- writing and review
 def _questions_prompt(script: dict) -> str:
+    notes = " ".join(str(l.get("text", "")) for l in script.get("recap", []))
     cases = "; ".join(c.get("title", "") for c in script.get("cases", []))
-    return f"""You write the practice set for a nursing study day on "{script['curriculum_topic']}"
-({CLASSES[script['course']][0]}). Today's video covered: {script.get('topic', '')} - cases: {cases}.
+    return f"""You write the practice set and the one-page refresher for a nursing library video on "{script['curriculum_topic']}"
+({CLASSES[script['course']][0]}). The video covered: {script.get('topic', '')} - cases: {cases}.
 Write {N_QUESTIONS} NCLEX-style questions on this topic, in your own words, never copied from any real test bank.
 {curriculum.NCLEX_RULE}
 - Mix: priority, first action, which finding needs follow-up, teaching check, delegation, and 3 select-all-that-apply.
 - Single-answer items have exactly 4 options and one clearly best answer. Select-all items have 5-6 options.
 - Standard textbook facts and ranges only. No doses unless it is a standard textbook dose. Fictional patients.
 - Plain words a student can follow, keeping the correct medical term.
-Return JSON: {{"questions": [{{"stem": "...", "options": ["...", "..."], "answers": [0-based index of each correct option],
+REFRESHER: what a student rereads the night before the exam, from this topic only. The video ended with: "{notes[:900]}"
+Return JSON: {{"refresher": {{"big_idea": "the topic in 1-2 plain sentences", "know": ["6-8 facts to know cold, one line each"],
+  "first": ["3-4 things the nurse does first, in order"], "call": ["3-4 findings to report to the provider right away"],
+  "traps": ["2-3 mistakes students make on exams"]}},
+ "questions": [{{"stem": "...", "options": ["...", "..."], "answers": [0-based index of each correct option],
   "sata": true|false, "rationale": "why the answer is right (1-2 sentences)",
   "why_not": ["one short reason per option, same order as options"]}}]}}"""
 
 
-def _review(script: dict, qs: list[dict], model: str) -> list[dict]:
-    prompt = f"""You are a strict nursing faculty reviewer and NCLEX item writer. Review this practice set on
+def _review(script: dict, qs: list[dict], notes: dict, model: str) -> tuple[list[dict], dict]:
+    prompt = f"""You are a strict nursing faculty reviewer and NCLEX item writer. Review this practice set and refresher on
 "{script['curriculum_topic']}" for accuracy before nursing students study it. Fix wrong facts, wrong ranges, wrong
 priority or delegation, answer keys that are wrong or ambiguous (two best answers), rationales that don't match the key,
 and anything that sounds like personal medical advice. Delete any question that cannot be made accurate.
+REFRESHER: {_j(notes)}
 SET: {_j(qs)}
-Return JSON: {{"questions": [the corrected questions in exactly the same shape]}}"""
-    return _clean(_ask(prompt, model, 0.2, "questions", strong=True).get("questions", []))
+Return JSON: {{"refresher": {{the corrected refresher in exactly the same shape}}, "questions": [the corrected questions in exactly the same shape]}}"""
+    out = _ask(prompt, model, 0.2, "questions", strong=True)
+    return _clean(out.get("questions", [])), _clean_notes(out.get("refresher"))
 
 
 def _clean(raw) -> list[dict]:
@@ -75,12 +82,26 @@ def _clean(raw) -> list[dict]:
     return out[:N_QUESTIONS]
 
 
-def write_questions(script: dict, model: str) -> list[dict]:
+PARTS = (("know", "Know this cold", 8), ("first", "What the nurse does first", 4), ("call", "Call the provider for", 4), ("traps", "Exam traps", 3))
+
+
+def _clean_notes(raw) -> dict:
+    raw = raw if isinstance(raw, dict) else {}
+    out = {"big_idea": str(raw.get("big_idea") or "").strip()[:400]}
+    for key, _, most in PARTS:
+        items = raw.get(key) if isinstance(raw.get(key), list) else []
+        out[key] = [str(x).strip()[:220] for x in items if isinstance(x, (str, int, float)) and str(x).strip()][:most]
+    return out if out["big_idea"] and len(out["know"]) >= 4 and out["first"] else {}
+
+
+def write_set(script: dict, model: str) -> dict:
+    """{"questions", "refresher", "light"}: light = the best model had no room, so a lighter one did the review."""
     for attempt in (1, 2):
-        qs = _review(script, _clean(_ask(_questions_prompt(script), model, 0.8, "questions").get("questions", [])), model)
-        if len(qs) >= MIN_QUESTIONS:
-            return qs
-        print(f"[practice] only {len(qs)} questions cleared the review (try {attempt})")
+        out = _ask(_questions_prompt(script), model, 0.8, "questions")
+        qs, notes = _review(script, _clean(out.get("questions", [])), _clean_notes(out.get("refresher")), model)
+        if len(qs) >= MIN_QUESTIONS and notes:
+            return {"questions": qs, "refresher": notes, "light": gemini.last_was_lite()}
+        print(f"[practice] only {len(qs)} questions cleared the review{'' if notes else ', and no refresher'} (try {attempt})")
     raise RuntimeError("the practice set did not clear the review")
 
 
@@ -105,19 +126,29 @@ def _footer(canvas, doc):
     canvas.rect(0, letter[1] - 8, letter[0], 8, fill=1, stroke=0)
     canvas.setFont("Helvetica", 7.5)
     canvas.setFillColor(HexColor("#5A6B70"))
-    canvas.drawString(0.75 * inch, 0.5 * inch, "Make Nursing Click · members' practice set · for study purposes only")
+    canvas.drawString(0.75 * inch, 0.5 * inch, "Make Nursing Click · members' library · for study purposes only")
     canvas.drawRightString(letter[0] - 0.75 * inch, 0.5 * inch, f"Page {doc.page}")
     canvas.restoreState()
 
 
-def build_pdf(day: int, script: dict, qs: list[dict], path: str) -> None:
+def build_pdf(script: dict, qs: list[dict], notes: dict, path: str) -> None:
     st = _styles()
     course = CLASSES[script["course"]][0]
     title = escape(script["curriculum_topic"][:1].upper() + script["curriculum_topic"][1:])
-    story = [Paragraph(f"DAY {day} · {escape(course.upper())}", st["sub"]), Spacer(1, 4),
-             Paragraph(f"Practice set: {title}", st["title"]), Spacer(1, 8)]
-    howto = Table([[Paragraph(f"<b>{len(qs)} NCLEX-style questions</b> on today's study day. Answer them all first, "
-                              "then check the key at the end and log your score in your tracker. "
+    story = [Paragraph(f"{escape(course.upper())} · REFRESHER", st["sub"]), Spacer(1, 4), Paragraph(title, st["title"]), Spacer(1, 8)]
+    big = Table([[Paragraph(f"<b>The big idea:</b> {escape(notes['big_idea'])}", st["opt"])]], colWidths=[7 * inch])
+    big.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), SOFT), ("BOX", (0, 0), (-1, -1), 0.6, MINT), ("TOPPADDING", (0, 0), (-1, -1), 8),
+                             ("BOTTOMPADDING", (0, 0), (-1, -1), 8), ("LEFTPADDING", (0, 0), (-1, -1), 4)]))
+    story += [big, Spacer(1, 8)]
+    for key, head, _ in PARTS:
+        if notes.get(key):
+            mark = (lambda i: f"{i}.") if key == "first" else (lambda i: "•")
+            story.append(KeepTogether([Paragraph(head, st["h"])] + [
+                Paragraph(f"<font color='#2FB89A'><b>{mark(i)}</b></font>&nbsp;&nbsp;{escape(x)}", st["opt"]) for i, x in enumerate(notes[key], 1)] + [Spacer(1, 6)]))
+    story += [PageBreak(), Paragraph(f"{escape(course.upper())} · QUICK QUESTIONS", st["sub"]), Spacer(1, 4),
+              Paragraph(title, st["title"]), Spacer(1, 8)]
+    howto = Table([[Paragraph(f"<b>{len(qs)} NCLEX-style questions</b> on this topic. Answer them all first, "
+                              "then check the key at the end. "
                               "<b>Select all that apply</b> items are marked.", st["opt"])]],
                   colWidths=[7 * inch])
     howto.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), SOFT), ("BOX", (0, 0), (-1, -1), 0.6, MINT),
@@ -141,11 +172,5 @@ def build_pdf(day: int, script: dict, qs: list[dict], path: str) -> None:
     story += [Spacer(1, 16), Paragraph(f"{AI_NOTE} {NCLEX_NOTE} Educational content only - not medical advice.", st["note"])]
     doc = SimpleDocTemplate(path, pagesize=letter, leftMargin=0.75 * inch, rightMargin=0.75 * inch,
                             topMargin=0.75 * inch, bottomMargin=0.8 * inch,
-                            title=f"Make Nursing Click - Day {day} practice set", author="Make Nursing Click")
+                            title=f"Make Nursing Click - {script['curriculum_topic']}", author="Make Nursing Click")
     doc.build(story, onFirstPage=_footer, onLaterPages=_footer)
-
-
-def make_practice(day: int, script: dict, model: str, path: str) -> int:
-    qs = write_questions(script, model)
-    build_pdf(day, script, qs, path)
-    return len(qs)

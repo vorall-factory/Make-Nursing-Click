@@ -326,15 +326,15 @@ def _all_sets() -> list[dict]:
     return KNOWN_SETS or FIXED_SETS
 
 
-WEBSITE_RULE = """MEMBERS' STUDY DAY (website video, owner rule): this video is one focused topic, start to finish, for paying
-members. Every case is about the program topic itself (no side topics, one class only), the cases build from the basics
+WEBSITE_RULE = """LIBRARY VIDEO (website, owner rule): this video is one focused topic, start to finish, for paying members, who
+pick topics in any order (never say "today", "day 1", "last time" or "next time"). Every case is about the program topic itself (no side topics, one class only), the cases build from the basics
 to a harder judgment, and there is no continuing-story teaser."""
 
 
 def plan(model: str, minutes: float, done_topics: list[str], focus: tuple[str, str], story: list | None = None,
          website: bool = False, next_topic: str = "") -> dict:
     """Outline today's lesson around the program topic in `focus` (course key, topic).
-    website=True: a members' study day - one class, the topic only, no story thread."""
+    website=True: a library video - one class, the topic only, no story thread."""
     rnd = random.Random()
     key, topic = focus
     keys = [key] if website else [key] + rnd.sample([k for k in CLASSES if k != key], 2)
@@ -687,8 +687,8 @@ If something cannot be made accurate, delete it from the case."""
 
 
 def write_recap(pl: dict, model: str, website: bool = False) -> list[dict]:
-    if website:                                   # members' study day: "Marsha's key points" to rewatch before the exam
-        prompt = f"""Write "Marsha's key points" closing a members' study day on {pl['topic']} (about 170-220 words,
+    if website:                                   # library video: "Marsha's key points" to rewatch before the exam
+        prompt = f"""Write "Marsha's key points" closing a library video on {pl['topic']} (about 170-220 words,
 7-9 lines, who="{MARSHA}").
 {RULES}
 She says these are the key points to remember for the exam, then gives 4-6 short numbered points ("Key point one: ...")
@@ -729,9 +729,9 @@ def write_lesson(n: int, minutes: float, model: str, done_topics: list[str], bib
                  story: list | None = None, website: bool = False) -> dict:
     """The whole episode script. Raises if fewer than 2 cases survive the clinical review.
     New locations a case needs are added to bible["sets"] so later lessons (and the renderer) have them.
-    website=True: a members' study day (one topic, the first 2 cases that clear review, Marsha's key points)."""
+    website=True: a library video (one topic, the first 2 cases that clear review, Marsha's key points)."""
     KNOWN_SETS[:] = list((bible or {}).get("sets") or FIXED_SETS)
-    focus = curriculum.next_topic(done_topics)
+    focus = curriculum.library_topic(done_topics) if website else curriculum.next_topic(done_topics)
     print(f"[lesson] program topic: {focus[1]} ({CLASSES[focus[0]][0]}) - {curriculum.coverage(done_topics)}")
     PATIENTS.clear()
     PATIENTS.update((bible or {}).get("patients") or {})

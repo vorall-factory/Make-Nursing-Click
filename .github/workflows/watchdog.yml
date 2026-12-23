@@ -7,7 +7,7 @@ on:
     - cron: "7 6 * * *"      # 1:07 AM - last check before 5 AM
     - cron: "7 11 * * *"     # 6:07 AM
     - cron: "7 13 * * *"     # 8:07 AM - last check before 12 PM
-    - cron: "7 18 * * *"     # 1:07 PM (also the website study day)
+    - cron: "7 18 * * *"     # 1:07 PM (also the library videos)
     - cron: "7 20 * * *"     # 3:07 PM - last check before 7 PM
   workflow_dispatch:
 

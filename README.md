@@ -17,12 +17,12 @@ Maternal-Newborn, Pediatrics, Mental Health, Community & Public Health, EBP/Rese
 
 **Comments:** Mon / Wed / Fri, up to 15 replies; personal health questions are flagged to the owner, never answered.
 
-**Website library (4th video a day):** one members' study day on one program topic (~12 min, 2 cases, ending with
-"Marsha's key points"), uploaded **unlisted** with no Short, added to the unlisted *Website Videos* playlist and the
-unlisted website playlist of its course. A copy of the video and that day's practice-question PDF (12 NCLEX-style
-questions, reviewed, answer key with rationales) go to Drive: `Make Nursing Click / Website Videos / <course>`.
-Own topic order and own state file (`website_state.json`), so the public schedule and story are never touched.
-Workflow: *Make Nursing Click website study day* (3:23 AM New York, backup 10:23 AM).
+**Paid library (3 videos a day):** one program topic each (~12 min, 2 cases, ending with "Marsha's key points"), uploaded
+**unlisted** with no Short, added to the unlisted *Website Videos* playlist and the unlisted playlist of its class. The video
+and its PDF (one-page refresher, 12 reviewed NCLEX-style questions, answers with reasons) go to Drive:
+`Make Nursing Click / Website Videos / <class>`. Topic order: `curriculum.library_topic` (Fundamentals, Pharmacology, Med-Surg
+first). A draft waits until the best Gemini model has checked it. State: `website_state.json`.
+Workflow: *Make Nursing Click library video* (5 runs a day, each makes one, 3 at most).
 
 **Picture quality (owner rule):** videos are 1440p (2560×1440). Every room, person and picture is drawn at full
 size, 16% larger than the screen, so camera zooms only ever shrink them (never stretched); cards, captions and bubbles
@@ -48,15 +48,15 @@ in `fixes/lesson_N.json` is used when there is one.
 - `engine/instagram.py` — posts the Reels, captions and hashtags; workflow `instagram.yml`, secret `META_MNC_TOKEN`
 - `engine/clinical.py` — clinical pictures; `engine/puppet.py` — characters (Nurse Marsha); `engine/sets.py` — locations
 - `engine/res.py` — the resolution: 1440p output, design units, the never-stretch headroom
-- `engine/main.py` — the run: slot, write, review, render, upload, playlists, Short, email; `--website` study day
+- `engine/main.py` — the run: slot, write, review, render, upload, playlists, Short, email; `--website` library video
 - `engine/practice.py` — the website practice-question PDF (written, reviewed, built)
-- `engine/comments.py`, `engine/watchdog.py` — replies and the safety checks (lessons and the website study day)
+- `engine/comments.py`, `engine/watchdog.py` — replies and the safety checks (lessons and the library videos)
 - `STORY_RULES.md` — the owner's show rules in plain words; `fixes/` — corrected scripts used by a remake
 
 ## Secrets (Settings → Secrets and variables → Actions) — the owner pastes the values
 `GEMINI_API_KEY` (+ optional backups `GEMINI_API_KEY_2`, `GEMINI_API_KEY_3`, each from its own Google project — when one is used up the bot uses the others), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DRIVE_REFRESH_TOKEN`, `YT_REFRESH_TOKEN`
 
 ## Runs
-`python -m engine.main --dry-run --seconds 90` (test, no upload) · `--check` (logins) · `--publish-now` · `--website` (members' study day; add `--dry-run` to test) · `--remake N`
+`python -m engine.main --dry-run --seconds 90` (test, no upload) · `--check` (logins) · `--publish-now` · `--website` (library video; add `--dry-run` to test) · `--remake N`
 
 Lessons are created with AI tools for study purposes only. NCLEX® is a registered trademark of NCSBN; not affiliated.

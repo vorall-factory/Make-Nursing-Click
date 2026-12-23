@@ -82,7 +82,8 @@ lesson.ask = answer
 google_io.Drive, google_io.YouTube, google_io.send_email = Drive, YouTube, lambda to, s, h: MAIL.append((s, h))
 episode.Episode, episode.thumbnail = Ep, lambda s, b, p: open(p, "w").close()
 main.vertical = types.SimpleNamespace(Vertical=lambda ep, hook: types.SimpleNamespace(render=lambda wav, out: open(out, "w").close() or 165.0))
-practice.make_practice = lambda *a: 12
+practice.write_set = lambda *a: {"questions": [{}] * 12, "refresher": {"big_idea": "x"}, "light": LITE_ONLY[0]}
+practice.build_pdf = lambda *a: open(a[-1], "w").close()
 story.make_plain, story.design_pictures = lambda s, m: None, lambda *a: None
 NOW = [dt.datetime(2026, 12, 23, 0, 30, tzinfo=NY)]
 
@@ -166,14 +167,30 @@ r1 = state()["history"][0]
 assert r1["video_id"] != v1 and VIDEOS[v1]["privacyStatus"] == "private" and r1["slot"] != r1["publish_at"][:16] and "T09:30" in r1["publish_at"]
 assert dt.datetime.fromisoformat(VIDEOS[r1["video_id"]]["publishAt"].replace("Z", "+00:00")) == dt.datetime.fromisoformat(r1["publish_at"])
 
-# 6. website: one a day, unlisted, waits for the review only in the night run
+# 6. library: 3 a day, unlisted, no "Day 1" in the title, and never before the best model has checked everything
 LITE_ONLY[0], NOW[0] = True, dt.datetime(2026, 12, 23, 3, 30, tzinfo=NY)
-assert go(website=True) == 0 and "website_state.json" not in FILES
-NOW[0] = dt.datetime(2026, 12, 23, 10, 30, tzinfo=NY)
-assert go(website=True) == 0 and len(state("website_state.json")["history"]) == 1
-assert go(website=True) == 0 and len(state("website_state.json")["history"]) == 1
+for hour in (3, 7, 20):
+    NOW[0] = dt.datetime(2026, 12, 23, hour, 30, tzinfo=NY)
+    assert go(website=True) == 0 and "website_state.json" not in FILES, "an unchecked video went into the paid library"
+LITE_ONLY[0] = False
+for k in (1, 2, 3, 3):
+    assert go(website=True) == 0 and len(state("website_state.json")["history"]) == k
+lib = state("website_state.json")["history"]
+assert [h["course"] for h in lib] == ["fundamentals", "pharm", "medsurg"] and len({h["curriculum_topic"] for h in lib}) == 3
+NOW[0] = dt.datetime(2026, 12, 24, 3, 30, tzinfo=NY)
+assert go(website=True) == 0 and len(state("website_state.json")["history"]) == 4
 w = state("website_state.json")["history"][0]
-assert VIDEOS[w["video_id"]]["privacyStatus"] == "unlisted" and "Next time" not in FILES["draft_website_1.json"]
+assert VIDEOS[w["video_id"]]["privacyStatus"] == "unlisted" and "Next time" not in FILES["draft_website_1.json"] and not VIDEOS[w["video_id"]]["title"].startswith("Day")
+done = []
+for _ in range(sum(len(t) for _, t in curriculum.PROGRAM.values())):
+    done.append(curriculum.library_topic(done)[1])
+first = [t for c in curriculum.LIBRARY_FIRST for t in curriculum.PROGRAM[c][1]]
+assert set(done[:len(first)]) == set(first) and len(set(done)) == len(done), "the library must fill the three first classes first, no topic twice"
+started = []
+watchdog.busy, watchdog.start = lambda *a: False, lambda *a: started.append(a)
+at = lambda h, n: watchdog.website_missing(lambda: {"history": [{"date": "2026-12-23"}] * n}, dt.datetime(2026, 12, 23, h, 10, tzinfo=NY))
+assert not at(8, 0) and not at(13, 1) and not at(19, 2) and not started
+assert at(13, 0) and not at(19, 1) and len(started) == 2
 assert go(website=True, remake=1) == 0 and state("website_state.json")["history"][0]["video_id"] != w["video_id"]
 
 # 7. every slot has a watchdog check early enough to still make it (late start + a full lesson), summer and winter
