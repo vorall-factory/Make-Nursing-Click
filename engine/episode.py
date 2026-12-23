@@ -634,6 +634,16 @@ class Episode:
         self.t += 0.6
         self._close(b)
 
+    def _nurse_in(self, ln: dict, b: dict) -> str:
+        """The nurse drawn in a clinical picture: the one who is talking, else the first one the line names, else the first in
+        the room. Owner rule: a student never phones a doctor."""
+        here = [c for c in (b.get("chars") or []) if c in self.chars and not c.startswith(("dr_", "patient"))]
+        if ln["moment"] == "sbar":
+            here = [c for c in here if "student" not in str(self.chars[c].get("role", "")).lower()] or here
+        said = ln.get("text", "").lower()
+        named = sorted((c for c in here if re.search(rf"\b{re.escape(c)}\b", said)), key=lambda c: said.index(c))
+        return ln["who"] if ln.get("who") in here else (named or here or ["marsha"])[0]
+
     def _cast(self, sc: dict) -> list[str]:
         """Who is on screen. Owner rule: everyone who speaks in the scene is there (no bubble without its person);
         people who only stand around fill the spots left, up to MAX_ON_SCREEN."""
@@ -827,6 +837,8 @@ class Episode:
             set_id = clinical.SCENES.get(ln["moment"], ("teaching_room",))[0]
             if b.get("set") in clinical.ELDER_SETS and set_id in ("patient_room", "er_bay"):
                 set_id = b["set"]                               # the case is at the nursing home: stay there
+            if b.get("set") in clinical.ELDER_SETS and set_id == "nurses_station":
+                set_id = "nursing_home_hall"                    # and the phone call is made there too
             opts["elder"] = b.get("set") in clinical.ELDER_SETS
             sid = set_id if set_id in self.sets else b.get("set")
             if clinical.SCENES.get(ln["moment"], ("", ""))[1] == "bed" and sid in self.sets:   # one bed only: the clinical one
@@ -835,7 +847,7 @@ class Episode:
                 bg, _ = sets.render(spec, self.hospital)
             else:
                 bg, _ = self._bg(sid, b.get("time", "day"), b.get("hour"), b.get("minute"))
-            nurse_id = next((c for c in (b.get("chars") or []) if c in self.chars and not c.startswith(("dr_", "patient"))), "marsha")
+            nurse_id = self._nurse_in(ln, b)
             if ln["moment"] in clinical.BOARDS:
                 nurse_id = "marsha"
             opts["seed"] = int(b.get("start", 0) * 10)          # the same patient through the whole case

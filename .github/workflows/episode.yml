@@ -25,6 +25,10 @@ on:
       remake:
         description: "Number of a finished video to make again and swap in (with mode normal; empty = off)"
         default: ""
+      take_down:
+        description: "With remake: the lesson is already public - set it and its Short to private first"
+        type: boolean
+        default: false
 
 concurrency:                # a login check never waits behind a lesson that is rendering
   group: episode-${{ inputs.mode == 'check' && 'check' || 'run' }}
@@ -89,6 +93,7 @@ jobs:
           [ "${{ inputs.rewrite }}" = "true" ] && ARGS="$ARGS --rewrite"
           case "$REMAKE" in *[!0-9]*) echo "remake must be a number"; exit 1;; esac
           [ -n "$REMAKE" ] && ARGS="$ARGS --remake $REMAKE"
+          [ -n "$REMAKE" ] && [ "${{ inputs.take_down }}" = "true" ] && ARGS="$ARGS --take-down"
           python -m engine.main $ARGS
       - uses: actions/upload-artifact@v6
         if: ${{ inputs.mode == 'test' }}

@@ -159,4 +159,9 @@ for _kind in ("person", "nurse", "doctor"):
 from engine import voices as _v  # noqa: E402
 assert _v.speakable("ADPIE and SBAR: BP 88/52 mm Hg, 101.4 F (38.6 C), 24/7.") == (
     "add pie and ess bar: BP 88 over 52 millimeters of mercury, 101.4 degrees Fahrenheit (38.6 degrees Celsius), 24/7.")
+# OWNER RULE: the nurse in a clinical picture is the one the line is about, and a student never phones a doctor
+_b = {"chars": ["mike", "patient1", "priya", "jordan", "dr_reyes"]}
+_n = lambda who, text, mom: ep._nurse_in({"who": who, "text": text, "moment": mom}, _b)
+assert _n("jordan", "Let me listen to her back.", "lung_sounds") == "jordan" and _n("narrator", "Jordan listens to her lungs.", "lung_sounds") == "jordan"
+assert _n("patient1", "My chest hurts.", "bp_cuff") == "mike" and _n("narrator", "Time to call the doctor.", "sbar") == "priya"
 print("[check] all good")

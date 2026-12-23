@@ -94,7 +94,7 @@ class Clock(dt.datetime):
 
 
 main.dt = types.SimpleNamespace(datetime=Clock, timedelta=dt.timedelta, timezone=dt.timezone)
-ARGS = dict(dry_run=False, publish_now=False, check=False, website=False, remake=None, seconds=None, rewrite=False)
+ARGS = dict(dry_run=False, publish_now=False, check=False, website=False, remake=None, take_down=False, seconds=None, rewrite=False)
 go = lambda **k: main.run(types.SimpleNamespace(**(ARGS | k)))
 state = lambda n="state.json": json.loads(FILES[n])
 
@@ -166,6 +166,16 @@ assert go(remake=1) == 0
 r1 = state()["history"][0]
 assert r1["video_id"] != v1 and VIDEOS[v1]["privacyStatus"] == "private" and r1["slot"] != r1["publish_at"][:16] and "T09:30" in r1["publish_at"]
 assert dt.datetime.fromisoformat(VIDEOS[r1["video_id"]]["publishAt"].replace("Z", "+00:00")) == dt.datetime.fromisoformat(r1["publish_at"])
+v2, s2 = state()["history"][1]["video_id"], state()["history"][1]["short_id"]      # the owner takes a public lesson down to make it again
+NOW[0] = max(NOW[0], dt.datetime.fromisoformat(state()["history"][1]["publish_at"]) + dt.timedelta(minutes=30))
+VIDEOS[v2]["privacyStatus"] = VIDEOS[s2]["privacyStatus"] = "public"
+assert go(remake=2, take_down=True) == 0
+r2 = state()["history"][1]
+assert r2["video_id"] != v2 and VIDEOS[v2]["privacyStatus"] == VIDEOS[s2]["privacyStatus"] == "private"
+assert len({h["publish_at"] for h in state()["history"]}) == len(state()["history"]), "two lessons at the same time"
+free = dt.datetime(2026, 12, 23, 0, 10, tzinfo=NY)
+assert main.extra_time(main.load_cfg(), free).hour == 9
+assert main.extra_time(main.load_cfg(), free, ["2026-12-23T09:30:00-05:00"]) == dt.datetime(2026, 12, 23, 15, 30, tzinfo=NY)
 
 # 6. library: 3 a day, unlisted, no "Day 1" in the title, and never before the best model has checked everything
 LITE_ONLY[0], NOW[0] = True, dt.datetime(2026, 12, 23, 3, 30, tzinfo=NY)

@@ -1,0 +1,1833 @@
+{
+ "n": 2,
+ "title": "Head-to-Toe Assessment: Catching the Subtle Clues Before It's Too Late",
+ "topic": "head-to-toe assessment",
+ "classes": [
+  "assessment",
+  "fundamentals"
+ ],
+ "think_like_a_nurse": "Always assess the whole body in an orderly, head-to-toe flow so subtle signs of trouble never slip past you.",
+ "intro": [
+  {
+   "who": "marsha",
+   "text": "You walk into Room 402 for your morning checks. Your patient smiles and says, only my left knee hurts today.",
+   "expr": "happy",
+   "pose": "wave",
+   "style": "say",
+   "moment": "patient_bed"
+  },
+  {
+   "who": "marsha",
+   "text": "It's easy to look at the knee, sign the chart, and hurry to the next room. That is how you miss the quiet problems.",
+   "expr": "worried",
+   "pose": "crossed",
+   "style": "say",
+   "moment": "pain_scale"
+  },
+  {
+   "who": "marsha",
+   "text": "Welcome back to Make Nursing Click. Today we are doing the head-to-toe assessment.",
+   "expr": "happy",
+   "pose": "stand",
+   "style": "say",
+   "moment": "charting"
+  },
+  {
+   "who": "marsha",
+   "text": "A thorough check at the start helps you catch trouble early, long before your patient takes a turn for the worse.",
+   "expr": "neutral",
+   "pose": "point",
+   "style": "say",
+   "moment": "heart_monitor"
+  },
+  {
+   "who": "marsha",
+   "text": "If you only look where it hurts, you can miss too much fluid, a stroke, or a serious infection.",
+   "expr": "worried",
+   "pose": "stand",
+   "style": "say",
+   "moment": "pulse_ox"
+  },
+  {
+   "who": "marsha",
+   "text": "A little swelling in the legs, or one slurred word, can tell you a lot.",
+   "expr": "neutral",
+   "pose": "point",
+   "style": "say",
+   "moment": "custom",
+   "picture": "A close-up view of slight swelling and pitting edema around a patient's ankles."
+  },
+  {
+   "who": "marsha",
+   "text": "So check the whole body in the same order every time, from head to toe. That way, you don't skip anything.",
+   "expr": "neutral",
+   "pose": "stand",
+   "style": "say",
+   "moment": "bp_cuff"
+  },
+  {
+   "who": "marsha",
+   "text": "That routine protects your patients, and it teaches you to think like a nurse.",
+   "expr": "happy",
+   "pose": "clipboard",
+   "style": "say",
+   "moment": "evidence"
+  },
+  {
+   "who": "marsha",
+   "text": "Today you will meet three patients. One can't catch her breath. One feels a little off. And one is suddenly confused.",
+   "expr": "neutral",
+   "pose": "stand",
+   "style": "say",
+   "moment": "hallway"
+  },
+  {
+   "who": "marsha",
+   "text": "Each one has a small clue that is easy to miss.",
+   "expr": "worried",
+   "pose": "hip",
+   "style": "say",
+   "moment": "lung_sounds"
+  },
+  {
+   "who": "marsha",
+   "text": "Grab your stethoscope. Let's go find them.",
+   "expr": "happy",
+   "pose": "point",
+   "style": "say",
+   "moment": "charting"
+  }
+ ],
+ "cases": [
+  {
+   "title": "Room 410: The Crackles Behind the Call Light",
+   "class": "assessment",
+   "nurse": "jordan",
+   "patient_char": {
+    "id": "patient1",
+    "name": "Mrs. Evelyn Vance",
+    "role": "patient, 72, Admitted yesterday for gastroenteritis and dehydration, receiving continuous IV normal saline at 125 mL per",
+    "voice": "af_nova",
+    "speed": 0.95,
+    "color": "#7d8a99",
+    "spec": {
+     "name": "Patient",
+     "build": "slim",
+     "skin": "#d9a679",
+     "hair": "curly",
+     "hair_color": "#a6a6a6",
+     "outfit": "gown",
+     "top": "#b7d6c6",
+     "bottom": "#8a9a8c",
+     "shoes": "#f2d35a",
+     "shoe_kind": "socks",
+     "extras": []
+    },
+    "guest": true
+   },
+   "scenes": [
+    {
+     "set": "patient_room",
+     "clock": "07:30",
+     "card": "",
+     "characters": [
+      "priya",
+      "patient1",
+      "jordan"
+     ],
+     "lines": [
+      {
+       "who": "narrator",
+       "text": "You walk into Room 410 with Priya and Jordan. Mrs. Vance is sitting straight up, holding her blanket tight.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient1",
+       "text": "Jordan, I'm so glad you're here. I feel like I'm breathing through a wet sponge.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Slow breaths, Mrs. Vance. We are right here. Let me check your numbers.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Her oxygen is 90 percent on room air. Her heart rate is 102, and she is breathing 26 times a minute.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "priya",
+       "text": "Look at her neck, Jordan. The veins are bulging, and she is sitting up.",
+       "expr": "worried",
+       "pose": "point",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "I see it. She came in yesterday with a stomach bug, and she was dehydrated. Should I call respiratory for a breathing treatment?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: what should Jordan check first?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "priya",
+       "text": "Listen to her lungs first. She has heart failure, and normal saline has been running at 125 milliliters an hour all night.",
+       "expr": "neutral",
+       "pose": "point",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "So if her heart can't keep up with that fluid, it backs up into her lungs. Let me listen to her back.",
+       "expr": "shocked",
+       "pose": "stand",
+       "style": "say",
+       "moment": "lung_sounds"
+      },
+      {
+       "who": "narrator",
+       "text": "Priya put the clues together. Fast breathing, low oxygen and full neck veins, in someone with heart failure who is getting IV fluids.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "That points to too much fluid. Listening to the lungs takes a few seconds, and it tells you what to do next.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "On an exam, this exact moment could look like this.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      }
+     ]
+    },
+    {
+     "set": "patient_room",
+     "clock": "07:45",
+     "card": "",
+     "characters": [
+      "priya",
+      "patient1",
+      "jordan"
+     ],
+     "lines": [
+      {
+       "who": "narrator",
+       "text": "Jordan warms his stethoscope. Then he listens to her back, one side and then the other, from top to bottom.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "I hear crackles in both lower lungs, and they don't clear when she coughs.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "priya",
+       "text": "Now check her legs. When I press on her shin, it leaves a dent. That is pitting edema.",
+       "expr": "neutral",
+       "pose": "point",
+       "style": "say"
+      },
+      {
+       "who": "patient1",
+       "text": "Is it my heart again? I only came in because I was sick to my stomach.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Your body got more fluid than your heart can handle right now. I'm stopping this IV fluid.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "priya",
+       "text": "Keep her sitting up. I'll start 2 liters of oxygen by nasal cannula. You call Dr. Reyes.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Dr. Reyes, this is Jordan on 5 East, about Mrs. Vance in Room 410. She has heart failure, and she is suddenly short of breath. Her oxygen was 90 percent on room air. She has crackles in both lungs and swelling in her legs. I stopped her IV fluid.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "moment": "sbar"
+      },
+      {
+       "who": "dr_reyes",
+       "text": "Good catch, Jordan. That sounds like fluid overload. Keep the fluid off. Give furosemide, 20 milligrams, IV push, over 2 minutes. I'm on my way.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Reading that back. Furosemide, 20 milligrams, IV push, over 2 minutes. IV fluid stays off.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: what should Jordan check before he gives furosemide?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "priya",
+       "text": "Before you give it, check two things. Furosemide pulls off fluid, but it also pulls off potassium, and it can drop the blood pressure.",
+       "expr": "neutral",
+       "pose": "point",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Her blood pressure is 144 over 88. Her potassium this morning was 4.0. Both are okay, so I can give it.",
+       "expr": "happy",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Jordan stopped what was hurting her. Then he gave a clear report, and he read the order back.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "Before a diuretic like furosemide, a nurse looks at the potassium and the blood pressure. If either one is too low, you hold it and call.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "Here is how that could show up on an exam.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      }
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "after_scene": 0,
+     "type": "single",
+     "stem": "You are caring for an older adult client with a history of heart failure who is receiving IV normal saline at 125 mL/hr for dehydration. The client suddenly reports feeling winded and exhibits a respiratory rate of 26 breaths/min and an SpO2 of 90% on room air. Which assessment should you perform first?",
+     "options": [
+      "Auscultate bilateral lung sounds.",
+      "Ask for an albuterol inhaler.",
+      "Increase the IV rate.",
+      "Lay the client flat."
+     ],
+     "answer": [
+      0
+     ],
+     "rationale": "Listen to the lungs first. Crackles tell you fluid is backing up into the lungs. An albuterol inhaler opens tight airways, but it doesn't remove fluid. More IV fluid makes the overload worse, and lying flat makes it harder to breathe."
+    },
+    {
+     "after_scene": 1,
+     "type": "sata",
+     "stem": "You are the nurse caring for a client with heart failure who is receiving IV normal saline. Which findings point to fluid overload? Select all that apply.",
+     "options": [
+      "Crackles in both lungs",
+      "Bulging neck veins while sitting up",
+      "A dent that stays when you press on the shin",
+      "Dry mouth and sunken eyes"
+     ],
+     "answer": [
+      0,
+      1,
+      2
+     ],
+     "rationale": "Crackles, full neck veins and pitting edema all mean the body is holding too much fluid. A dry mouth and sunken eyes point to too little fluid. On select-all questions, judge each option by itself as true or false."
+    }
+   ]
+  },
+  {
+   "title": "ED Triage: The Patient Who Felt 'Just a Little Off'",
+   "class": "assessment",
+   "nurse": "tasha",
+   "patient_char": {
+    "id": "patient2",
+    "name": "Mr. Arthur Pendelton",
+    "role": "patient, 68, Walks into the emergency department accompanied by his daughter, stating he feels dizzy and uncoordinated s",
+    "voice": "bm_daniel",
+    "speed": 0.95,
+    "color": "#7d8a99",
+    "spec": {
+     "name": "Patient",
+     "build": "male",
+     "skin": "#a0662f",
+     "hair": "bald",
+     "hair_color": "#bfbfbf",
+     "outfit": "gown",
+     "top": "#a7c3dc",
+     "bottom": "#6f8597",
+     "shoes": "#f2d35a",
+     "shoe_kind": "socks",
+     "extras": [
+      "glasses"
+     ]
+    },
+    "guest": true
+   },
+   "scenes": [
+    {
+     "set": "er_bay",
+     "clock": "10:00",
+     "card": "",
+     "characters": [
+      "tasha",
+      "patient2",
+      "jordan"
+     ],
+     "lines": [
+      {
+       "who": "narrator",
+       "text": "Now you are in the emergency room with Tasha and Jordan. Mr. Pendelton is 68. His daughter just brought him in, and he needed help to walk.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient2",
+       "text": "I was fine when I woke up. Then at breakfast, about 2 hours ago, the room started spinning. My left hand feels heavy, too.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "tasha",
+       "text": "You're in the right place, Mr. Pendelton. We are going to take a close look at you.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "He's dizzy and weak. It could be his heart. Should I get an ECG first?",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "tasha",
+       "text": "We'll get one. But listen to his speech, Jordan. It's slurred. And look at his left arm.",
+       "expr": "worried",
+       "pose": "point",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: what do you check first?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "tasha",
+       "text": "Check his face, his arms and his speech. If this is a stroke, every minute counts.",
+       "expr": "neutral",
+       "pose": "point",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Jordan thought of the heart, and that made sense. But slurred speech and weakness on one side point to the brain.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "When you catch those signs in the first minute, the stroke team gets called right away.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "On an exam, this exact moment could look like this.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      }
+     ]
+    },
+    {
+     "set": "er_bay",
+     "clock": "10:05",
+     "card": "",
+     "characters": [
+      "jordan",
+      "patient2",
+      "tasha"
+     ],
+     "lines": [
+      {
+       "who": "narrator",
+       "text": "Jordan does the stroke check while Tasha takes his numbers and checks his blood sugar.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "tasha",
+       "text": "His blood pressure is 168 over 94. His heart rate is 88, and his oxygen is 96 percent on room air. His blood sugar is 112, so this isn't low blood sugar.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "Mr. Pendelton, smile for me. Now lift both arms and hold them there.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "jordan",
+       "text": "The left side of his face droops, and his left arm drifts down.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "tasha",
+       "text": "That's a possible stroke. I'm calling the stroke team now.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: what is the most important thing to tell the doctor?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "tasha",
+       "text": "Dr. Okafor, this is Tasha in the emergency room. Mr. Pendelton is 68. He was last known well 2 hours ago. Now he has slurred speech, a facial droop on the left, and weakness in his left arm.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "moment": "sbar"
+      },
+      {
+       "who": "dr_okafor",
+       "text": "Thank you. That time matters most. Get him a CT of the head without contrast right now. I'll meet you there.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Tasha led with the time he was last known well. That time helps the team decide if a clot-dissolving medicine is still an option.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "So whenever you see stroke signs, ask one question early. When was he last normal?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "Here is how that could show up on an exam.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      }
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "after_scene": 0,
+     "type": "single",
+     "stem": "You are the triage nurse caring for a 68-year-old man who arrived complaining of sudden dizziness, muffled speech, and left-sided heaviness starting two hours ago. Which nursing assessment is the highest priority right now?",
+     "options": [
+      "Auscultate heart sounds for a new murmur",
+      "Perform a rapid neurological and stroke assessment",
+      "Palpate peripheral pulses in both lower extremities",
+      "Inspect the skin for signs of peripheral edema"
+     ],
+     "answer": [
+      1
+     ],
+     "rationale": "Slurred speech and weakness on one side are signs of a stroke, so check the brain first. The heart, the pulses and the skin still matter, but they can wait a few minutes."
+    },
+    {
+     "after_scene": 1,
+     "type": "single",
+     "stem": "You are preparing to call the provider using SBAR regarding a patient with suspected acute ischemic stroke. Which piece of information is most essential to include in your initial report?",
+     "options": [
+      "The patient's full family medical history",
+      "The exact time the patient was last known to be normal",
+      "The patient's current dietary food preferences",
+      "The results of the routine urinalysis collected on arrival"
+     ],
+     "answer": [
+      1
+     ],
+     "rationale": "The time the patient was last known well helps the team decide if a clot-dissolving medicine is still an option. Family history, food choices and a urine test don't change what happens in the next few minutes."
+    }
+   ]
+  },
+  {
+   "title": "Willow Creek: A Quiet Decline at Bedside",
+   "class": "assessment",
+   "nurse": "mike",
+   "patient_char": {
+    "id": "patient3",
+    "name": "Mr. Henry Ramos",
+    "role": "patient, 81, Long-term care resident with mild vascular dementia recovering from a partial hip replacement two weeks ago",
+    "voice": "am_adam",
+    "speed": 0.95,
+    "color": "#7d8a99",
+    "spec": {
+     "name": "Patient",
+     "build": "male",
+     "skin": "#5c3a1e",
+     "hair": "buzz",
+     "hair_color": "#d9d9d9",
+     "outfit": "gown",
+     "top": "#a7c3dc",
+     "bottom": "#9087a6",
+     "shoes": "#f2d35a",
+     "shoe_kind": "socks",
+     "extras": []
+    },
+    "guest": true
+   },
+   "scenes": [
+    {
+     "set": "nursing_home_room",
+     "clock": "14:00",
+     "card": "",
+     "characters": [
+      "mike",
+      "patient3",
+      "marsha"
+     ],
+     "lines": [
+      {
+       "who": "narrator",
+       "text": "Now you are at Willow Creek, a nursing home, with Mike. He is a nursing student, and Marsha is working with him today.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "Mr. Ramos was cheerful and clear yesterday. But his daughter says he was really mixed up at lunch.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "Good afternoon, Mr. Ramos. Can you tell me your name, and where we are?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient3",
+       "text": "The train. We have to catch the 2 o'clock train. Where is my hat? My stomach is so tight.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "He always knows where he is. And his forehead feels warm.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "His heart rate is 108. His blood pressure is 94 over 58. His temperature is 100.4.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Mike gently presses on his lower belly. It feels firm and round.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient3",
+       "text": "Ouch! Please don't press there, young man.",
+       "expr": "sad",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "His chart says dementia. Could it just be getting worse?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: is this his dementia, or is something else wrong?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "marsha",
+       "text": "Dementia gets worse slowly, over months. This happened in hours. Sudden confusion is called delirium, and it means something in the body is wrong.",
+       "expr": "neutral",
+       "pose": "point",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "His lower belly is firm. Maybe he can't empty his bladder. And with that fever, maybe he has an infection.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "Good thinking. Let's scan his bladder right now. And with a fever and a blood pressure that low, I'm worried about sepsis, too.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Mike looked at the whole person. New confusion, a fever, a fast heart rate, low blood pressure and a firm belly.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "In an older adult, sudden confusion can be the first sign of an infection. You never write it off as old age.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "On an exam, this exact moment could look like this.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      }
+     ]
+    },
+    {
+     "set": "nursing_home_room",
+     "clock": "14:15",
+     "card": "",
+     "characters": [
+      "mike",
+      "patient3",
+      "marsha"
+     ],
+     "lines": [
+      {
+       "who": "mike",
+       "text": "The scan says 780 milliliters. He hasn't urinated in 8 hours.",
+       "expr": "worried",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "That bladder is much too full. We need an order to drain it, and we need help fast. A student can't call a doctor for orders, so I'll make the call. You keep an eye on him.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "Dr. Okafor, this is Marsha, the nurse at Willow Creek. Mr. Ramos in Room 214 is suddenly confused. His heart rate is 108, his blood pressure is 94 over 58, and his temperature is 100.4. His bladder scan shows 780 milliliters. I'm worried about sepsis.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "moment": "sbar"
+      },
+      {
+       "who": "dr_okafor",
+       "text": "So am I. Put in a catheter now, and send his urine for a culture. Start 500 milliliters of normal saline, wide open. And send him to the emergency room.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Your call: what do you do before you hang up the phone?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "pause": true
+      },
+      {
+       "who": "marsha",
+       "text": "Reading that back. Catheter now. Urine culture. 500 milliliters of normal saline, wide open. Send him to the emergency room.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "dr_okafor",
+       "text": "That's correct. Call me right back if his blood pressure drops any lower.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "narrator",
+       "text": "Marsha gave a short, clear report. She said what changed, she gave the numbers, and she said what worried her.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "Then she read every order back before she hung up. That is how you catch a mistake before it reaches the patient.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      },
+      {
+       "who": "narrator",
+       "text": "Here is how that could show up on an exam.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say",
+       "reflect": true
+      }
+     ]
+    },
+    {
+     "set": "nursing_home_room",
+     "clock": "14:35",
+     "card": "",
+     "characters": [
+      "patient3",
+      "mike",
+      "marsha"
+     ],
+     "lines": [
+      {
+       "who": "narrator",
+       "text": "Marsha watches while Mike keeps everything sterile and puts the catheter in. Cloudy urine starts to drain.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient3",
+       "text": "Oh, what a relief. That tight feeling is going away.",
+       "expr": "happy",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "His belly is soft now. The urine is cloudy, so I'm sending the sample to the lab.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "The saline is running, and the ambulance is on the way. Stay with him, and check his blood pressure again.",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "patient3",
+       "text": "Mike? Is that you? I'm at Willow Creek, right?",
+       "expr": "neutral",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "mike",
+       "text": "Yes, sir. You're at Willow Creek, and we're right here with you.",
+       "expr": "happy",
+       "pose": "stand",
+       "style": "say"
+      },
+      {
+       "who": "marsha",
+       "text": "He still needs the hospital. But you caught it early, Mike, because you checked all of him.",
+       "expr": "happy",
+       "pose": "stand",
+       "style": "say"
+      }
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "after_scene": 0,
+     "type": "single",
+     "stem": "You are the nurse caring for an 81-year-old resident with mild dementia in a long-term care facility. The resident suddenly becomes disoriented, restless, and febrile with a distended, firm suprapubic area. Which action should the nurse take first?",
+     "options": [
+      "Document the finding as typical progression of vascular dementia.",
+      "Perform a bedside bladder scan to check for acute urinary retention.",
+      "Administer a prescribed oral sedative to manage nighttime wandering.",
+      "Reorient the resident with a wall calendar and check back in four hours."
+     ],
+     "answer": [
+      1
+     ],
+     "rationale": "Sudden confusion in an older adult is delirium until you prove it isn't. A firm lower belly points to a full bladder, and a scan tells you in seconds. Charting it as dementia or giving a sedative hides the real problem."
+    },
+    {
+     "after_scene": 1,
+     "type": "single",
+     "stem": "You are the nurse receiving a telephone order from a healthcare provider for an urgent urinary catheterization and IV fluid bolus. Which action by the nurse is required to ensure safe communication?",
+     "options": [
+      "Carry out the orders immediately and write them down at the end of the shift.",
+      "Read each order back to the provider and have it confirmed.",
+      "Ask the unit secretary to listen on the line and sign the order sheet.",
+      "Request that the provider come in person before taking any action."
+     ],
+     "answer": [
+      1
+     ],
+     "rationale": "Read every phone order back before you hang up, and have the provider confirm it. That catches a mistake before it reaches the patient. Waiting for the provider to come in delays care, and a unit secretary can't verify an order."
+    }
+   ]
+  }
+ ],
+ "recap": [
+  {
+   "who": "marsha",
+   "text": "Check your patient the same way every time, from head to toe. That is how you catch small problems early.",
+   "expr": "happy",
+   "pose": "stand",
+   "style": "say",
+   "moment": "charting"
+  },
+  {
+   "who": "marsha",
+   "text": "When someone with heart failure is getting IV fluids, listen to the lungs and look at the neck veins.",
+   "expr": "neutral",
+   "pose": "crossed",
+   "style": "say",
+   "moment": "lung_sounds"
+  },
+  {
+   "who": "marsha",
+   "text": "A drooping face, slurred speech or sudden confusion is an emergency until you know why.",
+   "expr": "worried",
+   "pose": "point",
+   "style": "say",
+   "moment": "pulse_ox"
+  },
+  {
+   "who": "marsha",
+   "text": "Next time, one potassium number on the lab sheet changes everything. We'll make electrolytes simple.",
+   "expr": "neutral",
+   "pose": "clipboard",
+   "style": "say",
+   "moment": "heart_monitor"
+  },
+  {
+   "who": "marsha",
+   "text": "You have totally got this. Hit subscribe so the next topic clicks for you too.",
+   "expr": "happy",
+   "pose": "wave",
+   "style": "say"
+  }
+ ],
+ "youtube": {
+  "title": "Head-to-Toe Nursing Assessment: Spotting Subtle Clues Before It's Too Late",
+  "description": "Master the head-to-toe physical assessment and learn how to catch subtle patient changes before they turn into emergencies. You will walk through a complete clinical examination step-by-step, focusing on the critical early warning signs that instructors and clinical preceptors love to test. \n\nWe will break down real-world patient scenarios where a single missed detail could mean the difference between stable and crashing. You'll see how to systematically check every body system while prioritizing your findings in a high-stakes hospital environment.\n\nAce your health assessment checkoffs and nursing school exams by understanding how these concepts appear on the NCLEX. We connect foundational physical assessment skills directly to priority-setting, delegation, and clinical judgement questions.",
+  "tags": [
+   "head to toe assessment",
+   "health assessment nursing",
+   "physical assessment nursing",
+   "fundamentals of nursing",
+   "nursing school clinicals",
+   "nclex review",
+   "nclex practice questions",
+   "nursing student tips",
+   "assessment techniques",
+   "vital signs assessment",
+   "nursing skills",
+   "clinical judgment",
+   "prioritization nclex",
+   "patient assessment",
+   "nursetalk"
+  ],
+  "hashtags": [
+   "#NCLEX",
+   "#NursingSchool",
+   "#HealthAssessment"
+  ],
+  "thumb_text": "CATCH THE CLUES",
+  "short_hook": "Spot these subtle patient warning signs"
+ },
+ "review": [
+  {
+   "case": "Room 410: The Crackles Behind the Call Light",
+   "cleared": true,
+   "issues": [
+    "In patient_char, the role description was truncated mid-sentence ('125 mL per'). Corrected to '125 mL per hour'.",
+    "Scene 0 characters list was missing 'priya', who participates in dialogue.",
+    "Scene 1 characters list was missing 'patient1', who is present in the room and speaks."
+   ]
+  },
+  {
+   "case": "ED Triage: The Patient Who Felt 'Just a Little Off'",
+   "cleared": true,
+   "issues": []
+  },
+  {
+   "case": "Willow Creek: A Quiet Decline at Bedside",
+   "cleared": true,
+   "issues": [
+    "A nursing student cannot legally accept, transcribe, or verify verbal or telephone orders; the licensed nurse (preceptor Marsha) must receive and read back telephone orders.",
+    "Invasive clinical procedures performed by a nursing student (such as straight urinary catheterization) should specify direct preceptor supervision."
+   ]
+  }
+ ],
+ "curriculum_topic": "head-to-toe assessment",
+ "format": 3,
+ "client_need": "Reduction of Risk Potential",
+ "story_note": "Jordan caught fluid overload in Mrs. Vance early. Mike saw that Mr. Ramos's sudden confusion was a sign of illness, and he was sent to the hospital.",
+ "teaser": "Next time, one potassium number on the lab sheet changes everything. We'll make electrolytes simple.",
+ "guests": [
+  {
+   "id": "patient1",
+   "name": "Mrs. Evelyn Vance",
+   "role": "patient, 72, Admitted yesterday for gastroenteritis and dehydration, receiving continuous IV normal saline at 125 mL per",
+   "voice": "af_nova",
+   "speed": 0.95,
+   "color": "#7d8a99",
+   "spec": {
+    "name": "Patient",
+    "build": "slim",
+    "skin": "#d9a679",
+    "hair": "curly",
+    "hair_color": "#a6a6a6",
+    "outfit": "gown",
+    "top": "#b7d6c6",
+    "bottom": "#8a9a8c",
+    "shoes": "#f2d35a",
+    "shoe_kind": "socks",
+    "extras": []
+   },
+   "guest": true
+  },
+  {
+   "id": "patient2",
+   "name": "Mr. Arthur Pendelton",
+   "role": "patient, 68, Walks into the emergency department accompanied by his daughter, stating he feels dizzy and uncoordinated s",
+   "voice": "bm_daniel",
+   "speed": 0.95,
+   "color": "#7d8a99",
+   "spec": {
+    "name": "Patient",
+    "build": "male",
+    "skin": "#a0662f",
+    "hair": "bald",
+    "hair_color": "#bfbfbf",
+    "outfit": "gown",
+    "top": "#a7c3dc",
+    "bottom": "#6f8597",
+    "shoes": "#f2d35a",
+    "shoe_kind": "socks",
+    "extras": [
+     "glasses"
+    ]
+   },
+   "guest": true
+  },
+  {
+   "id": "patient3",
+   "name": "Mr. Henry Ramos",
+   "role": "patient, 81, Long-term care resident with mild vascular dementia recovering from a partial hip replacement two weeks ago",
+   "voice": "am_adam",
+   "speed": 0.95,
+   "color": "#7d8a99",
+   "spec": {
+    "name": "Patient",
+    "build": "male",
+    "skin": "#5c3a1e",
+    "hair": "buzz",
+    "hair_color": "#d9d9d9",
+    "outfit": "gown",
+    "top": "#a7c3dc",
+    "bottom": "#9087a6",
+    "shoes": "#f2d35a",
+    "shoe_kind": "socks",
+    "extras": []
+   },
+   "guest": true
+  }
+ ],
+ "website": false,
+ "course": "assessment",
+ "scenes": [
+  {
+   "set": "patient_room",
+   "clock": "07:30",
+   "card": "",
+   "characters": [
+    "marsha",
+    "patient1",
+    "jordan"
+   ],
+   "lines": [
+    {
+     "who": "marsha",
+     "text": "You walk into Room 410 with Jordan to answer a sudden call light. Mrs. Vance is propped high on three pillows, gripping her hospital blanket tightly.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient1",
+     "text": "Jordan, thank goodness you're here. I feel like I'm breathing through a wet sponge. My chest feels so heavy.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Take slow, gentle breaths, Mrs. Vance. We are right here with you. Let me check your numbers right now.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Her pulse ox shows ninety percent on room air. Heart rate is one hundred and two, and her respiratory rate is twenty-six breaths a minute.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "priya",
+     "text": "Look at the side of her neck, Jordan. Do you see how her jugular veins are bulging outward even while she sits up?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Yes, the veins in her neck are popping out. She came in yesterday with a stomach bug and was low on fluids. Should I call the breathing team to give her a treatment?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "Now it is your turn: what key check must Jordan do right away before calling anyone?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "priya",
+     "text": "Hold on, Jordan. Before we think her airways are tight, grab your listening tube and check her lungs. Remember, her heart is weak, and salt water has been dripping into her vein at one hundred and twenty-five an hour all night long.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Of course! If her heart cannot pump that extra fluid, it backs straight up into her lungs. Let me listen to her back from top to bottom.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Priya saw fast breathing, low oxygen, and bulging neck veins in someone getting fluids. She knew right away that too much water was backing up in the body.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Listening to her lungs with a stethoscope gives clear proof of extra fluid before you call the doctor.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "On your nursing exam, spotting new problems during a body check looks like this:",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    }
+   ]
+  },
+  {
+   "set": "patient_room",
+   "clock": "07:45",
+   "card": "",
+   "characters": [
+    "marsha",
+    "patient1",
+    "jordan"
+   ],
+   "lines": [
+    {
+     "who": "marsha",
+     "text": "Jordan warms the tip of the stethoscope. Then he listens step by step all across Mrs. Vance's back.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "I hear fine, wet bubbling sounds in both lower bases that do not clear when she coughs. Those are crackles.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "priya",
+     "text": "Let us check her legs too. Look here—when I press my thumb against her shin bone for five seconds, it leaves a noticeable dent. That is two-plus pitting edema.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient1",
+     "text": "Is my heart acting up again? I was just trying to get rehydrated after being so sick!",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Your body got a little more fluid than your heart could comfortably handle, Mrs. Vance. I am pausing this IV fluid pump right now.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "priya",
+     "text": "Let us put two liters of oxygen into her nose with small plastic tubes. That will help her breathe easier. Then we will call Dr. Reyes with a clear, step-by-step report.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Dr. Reyes, this is Jordan on Four West calling about Mrs. Vance in Room 410. She is suddenly short of breath. Her oxygen is ninety percent, both lungs sound crackly, and her legs are puffy from IV salt water. I stopped the drip.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "dr_reyes",
+     "text": "Excellent catch, Jordan. That is fluid volume excess. Keep that IV stopped. Give furosemide twenty milligrams IV push right now over two minutes, and I will be right up to evaluate her.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Got it. Give twenty milligrams of furosemide water pill right into her vein over two minutes. I will run to the medicine room and give it now!",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "Your call: what vital facts must Jordan check before giving this water pill?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "priya",
+     "text": "Wait just one second, Jordan. Furosemide flushes out water, but it also flushes out potassium and lowers blood pressure. What are her latest vitals and morning labs?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Good reminder! Her blood pressure is one hundred forty-four over eighty-eight, and her morning serum potassium is four point zero. Both are safe. I can give the medication safely.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Jordan turned off the harmful IV fluid. Then he shared the facts clearly to get an order for a water pill.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Before giving this strong water pill, a nurse must make sure the patient's potassium and blood pressure are not already too low.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Here is how a test checks if you know these safety steps before giving drugs:",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    }
+   ]
+  },
+  {
+   "set": "er_bay",
+   "clock": "10:00",
+   "card": "",
+   "characters": [
+    "tasha",
+    "patient2",
+    "jordan"
+   ],
+   "lines": [
+    {
+     "who": "tasha",
+     "text": "Nurse Tasha, the charge nurse in the emergency department, watches the automatic sliding doors open. A 68-year-old man named Mr. Arthur Pendelton walks in very slowly, leaning heavily on his daughter's arm.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient2",
+     "text": "I woke up fine, but around breakfast time two hours ago, the room just started spinning. My left hand feels kind of clumsy and heavy, too.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "tasha",
+     "text": "Mr. Pendelton, welcome to the emergency room. Let us sit you right down in this wheelchair. That way, we can take a close look at what is going on and help you.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Jordan, a new-grad nurse working triage, rushes over with the vital sign cart. He looks at Mr. Pendelton holding his left arm close to his chest. Let us get an immediate 12-lead ECG right now. He must be having a heart attack if he feels dizzy and weak.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "tasha",
+     "text": "Hold on, Jordan. Cardiac issues are always important, but look closer at his face and listen to his speech. His words are thick and muffled, and his left side is lagging. We need a fast neurological assessment first.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Your call: what do you check first?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "pause": true
+    },
+    {
+     "who": "tasha",
+     "text": "Jordan, every second saves brain cells. We must check his smile, watch for arm weakness, and hear his speech right now. That shows if we need the stroke team.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Jordan wanted to jump straight to a heart check because dizziness can sometimes point to cardiac issues. But Mr. Pendelton's thick speech and one-sided weakness point directly to the brain.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "At the front desk, catching brain warning signs right away lets you call the stroke team in time for life-saving care.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "On an exam, this exact moment could look like this.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    }
+   ]
+  },
+  {
+   "set": "er_bay",
+   "clock": "10:00",
+   "card": "",
+   "characters": [
+    "jordan",
+    "tasha",
+    "dr_okafor"
+   ],
+   "lines": [
+    {
+     "who": "jordan",
+     "text": "Jordan does the quick brain check while Tasha takes his numbers. Blood pressure is 168 over 94. His heart beats 88 times a minute, and his oxygen level is 96 percent without extra air.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "jordan",
+     "text": "Mr. Pendelton, can you smile for me? Good. Now squeeze my fingers. Look at that, his left hand is much weaker than his right. Also, his left arm drops right down when he tries to hold it up.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "tasha",
+     "text": "That weakness is a clear sign of brain trouble. Let us page Dr. Okafor right away and give a clean report. We need an urgent picture of his brain right now.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Your turn to decide: what is the single most important fact you must tell the doctor first when you make that call?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "pause": true
+    },
+    {
+     "who": "tasha",
+     "text": "Dr. Okafor, this is Nurse Tasha in the emergency room. We have Mr. Arthur Pendelton. He is 68 years old. Two hours ago, he suddenly felt dizzy, went weak on his left side, and could not speak clearly.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "dr_okafor",
+     "text": "Thank you, Tasha. That exact time of symptom onset is vital. Send him down for a stat non-contrast head CT right now, and I will meet you at the scanner.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "When you call the doctor, knowing the exact minute the sickness began can save a person's life.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "If trouble started just a few hours ago, medicines that melt blood clots can still work. That is why knowing the exact time he was last okay matters most.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Here is how this clinical priority is tested on your boards.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    }
+   ]
+  },
+  {
+   "set": "nursing_home_room",
+   "clock": "14:00",
+   "card": "",
+   "characters": [
+    "mike",
+    "patient3",
+    "marsha"
+   ],
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "You walk down the quiet hall of Willow Creek Care Center with Mike. He is a nursing student learning how to care for sick adults.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "Mr. Ramos was alert and cheerful yesterday morning. But his daughter told the desk he seemed really mixed up at lunch.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Inside Room 214, eighty-one-year-old Henry Ramos lies slumped in bed, picking restlessly at his blanket.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "Good afternoon, Mr. Ramos! Can you tell me your full name and where we are today?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient3",
+     "text": "The train... we have to catch the two o'clock train. Where is my hat? My stomach feels so tight and heavy.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "He usually knows who he is and remembers he is here after his hip surgery. His forehead feels quite warm.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Mike wraps the blood pressure cuff around Mr. Ramos's arm and checks the monitor.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "His heart rate is 108 beats per minute. Blood pressure is 94 over 58. His temperature is 100.4 degrees Fahrenheit.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Mike gently palpates Mr. Ramos's lower abdomen. Right above the pubic bone, the belly feels firm, round, and tense.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient3",
+     "text": "Ouch! Please don't press there, young man. It feels like a bowling ball inside me.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "He has vascular dementia in his chart. Could his dementia just have taken a big step worse today?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Your call: is this memory loss getting worse naturally, or is it a sudden danger sign in the body?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "pause": true
+    },
+    {
+     "who": "marsha",
+     "text": "Never guess that sudden confusion is just old age memory loss. Normal memory loss creeps in slowly over months. Quick confusion that hits in hours is a sudden brain haze. In older folks, that is a warning signal from the body.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "His firm lower abdomen and low blood pressure... could he be holding urine and fighting an infection?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "Spot on. Trapped pee and bladder infections are two big causes of sudden confusion. Let us bring in the rolling bladder scanner machine right now.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Mike noticed that Mr. Ramos was suddenly confused, had a fast heart rate, low blood pressure, and a firm lower abdomen.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Marsha reminded him that sudden confusion is a serious brain fog. It is a sign of a hidden bodily illness that needs fast help.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "On a nursing test, this exact medical story might look like this.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    }
+   ]
+  },
+  {
+   "set": "nursing_home_room",
+   "clock": "14:15",
+   "card": "",
+   "characters": [
+    "mike",
+    "marsha",
+    "dr_okafor"
+   ],
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Mike puts cool jelly on the lower belly. Then he pushes the scan button on the rolling bladder machine.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "Look at the screen! It reads 780 milliliters of trapped urine. He hasn't voided since early this morning.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "That bladder is dangerously full of trapped pee. We must get permission from the doctor to drain that pressure now. Call Dr. Okafor with the facts, and I will stand by to write down the order.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Mike dials Dr. Okafor on the unit phone, holding his assessment notes ready with Marsha listening on the line.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "dr_okafor",
+     "text": "Hello, Dr. Okafor here. How can I help you at Willow Creek?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "Dr. Okafor, this is Mike, nursing student with Nurse Marsha. I am calling about Henry Ramos in Room 214. He has new acute confusion, heart rate 108, blood pressure 94 over 58, temperature 100.4, and a bladder scan showing 780 milliliters.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "Hello Dr. Okafor, this is Nurse Marsha. I am on the line and ready to receive your orders.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "dr_okafor",
+     "text": "Good catch. Put a small drain tube in right now to empty his bladder. Send a cup of urine to the lab to test for germs. Then run five hundred milliliters of salt water into his vein over two hours.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Your call: what must a nurse always do before hanging up the phone after taking a doctor's spoken orders?",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say",
+     "pause": true
+    },
+    {
+     "who": "marsha",
+     "text": "Let me read that back to make sure I got it right: put in a drain tube now, test his urine for germs, and run 500 milliliters of salt water into his vein over two hours.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "dr_okafor",
+     "text": "That is correct, Marsha. Call me with the post-catheter volume and if his blood pressure stays below 100 systolic.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Mike shared what he found clearly and calmly. Then Marsha, the fully licensed nurse, took the doctor's orders over the phone.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "She repeated every single word back right away so no mistakes were made before she hung up the phone.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Here is how this speaking rule is tested on your nursing exams.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    }
+   ]
+  },
+  {
+   "set": "nursing_home_room",
+   "clock": "14:35",
+   "card": "",
+   "characters": [
+    "patient3",
+    "mike",
+    "marsha"
+   ],
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Marsha watches closely as Mike keeps everything super clean and slides the tube in. Dark, cloudy pee pours smoothly into the plastic bottle.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient3",
+     "text": "Oh heavens... what a relief. That awful tight ache in my belly is melting away.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "narrator",
+     "text": "Over 700 milliliters drains out. Mike checks Mr. Ramos's abdomen again. It is soft and no longer tender.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "The urine is cloudy and smells strong. I have the sterile specimen tubed and labeled for the lab right here.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "Great work. Now let's start that IV saline bolus Dr. Okafor ordered to help support his blood pressure.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "patient3",
+     "text": "Mike... Marsha... thank you. My head feels clearer already. I know where I am now. I'm at Willow Creek.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "mike",
+     "text": "His speech is already making sense again! It is amazing how much a full bladder can disrupt an older person's brain.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    },
+    {
+     "who": "marsha",
+     "text": "Always keep this in mind: sudden confusion is never just growing old. When you catch the body trouble early, you can save a person's life.",
+     "expr": "neutral",
+     "pose": "stand",
+     "style": "say"
+    }
+   ]
+  }
+ ],
+ "words": 2932,
+ "plain_checked": true
+}

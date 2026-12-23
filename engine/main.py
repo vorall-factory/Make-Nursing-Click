@@ -395,17 +395,18 @@ def post_short(yt, ep, script: dict, wav: str, vid: str, slot: dt.datetime, tags
     return sid, sl, spub
 
 
-def extra_time(cfg: dict, now: dt.datetime) -> dt.datetime:
-    """The next 9:30 AM (New York) that is at least 4 hours away: between the 5 AM and the noon lesson."""
+def extra_time(cfg: dict, now: dt.datetime, taken: list | None = None) -> dt.datetime:
+    """The next 9:30 AM or 3:30 PM (New York) that is at least 4 hours away and that no other lesson has: between the daily lessons."""
     t = (now + dt.timedelta(hours=4)).astimezone(ZoneInfo(cfg["schedule"]["timezone"]))
-    at = t.replace(hour=9, minute=30, second=0, microsecond=0)
-    return at if at >= t else at + dt.timedelta(days=1)
+    busy = {dt.datetime.fromisoformat(x) for x in taken or [] if x}
+    return next(at for d in range(60) for h in (9, 15)
+                if (at := (t + dt.timedelta(days=d)).replace(hour=h, minute=30, second=0, microsecond=0)) >= t and at not in busy)
 
 
 def remake(args, cfg: dict, model: str, drive, folder, read, write, write_state, local: str) -> int:
     """Make a video again from its saved script with today's code, then swap it in: the new one takes the same slot and
     playlists, and the old one is set to private (never deleted). A corrected script in fixes/ is used when there is one.
-    A lesson that is already public, or about to be, is left alone. One that missed its time gets a new time (extra_time)."""
+    A lesson that is already public, or about to be, is left alone (unless the owner asks with --take-down). One that missed its time gets a new time (extra_time)."""
     web, n = args.website, args.remake
     kind, key = ("website", "day") if web else ("lesson", "n")
     name = "website_state.json" if web else "state.json"
@@ -421,11 +422,17 @@ def remake(args, cfg: dict, model: str, drive, folder, read, write, write_state,
     slot = dt.datetime.fromisoformat(entry["publish_at"]) if entry.get("publish_at") else None
     yt = None if args.dry_run else google_io.YouTube(YT_SECRET)
 
+    # OWNER ONLY (--take-down): a public lesson goes private first, with its Short, and the new one airs at a time of its own
+    if args.take_down and yt and not web and slot < dt.datetime.now(dt.timezone.utc):
+        for v in filter(None, (entry["video_id"], entry.get("short_id"))):
+            yt.retire(v)
+            print(f"[remake] {v} is now {yt.status(v).get('privacyStatus')}")
+
     # a lesson whose air time passed but that nobody can find on the channel (private or unlisted): it airs at a time of its own
     missed = bool(yt and not web and slot < dt.datetime.now(dt.timezone.utc)
                   and yt.status(entry["video_id"]).get("privacyStatus") in ("private", "unlisted"))
     if missed:
-        slot = extra_time(cfg, dt.datetime.now(dt.timezone.utc))
+        slot = extra_time(cfg, dt.datetime.now(dt.timezone.utc), [h.get("publish_at") for h in state["history"] if h is not entry])
         print(f"[remake] {kind} {n} never went public - the new one airs {slot:%a %b %d %I:%M %p}")
 
     def can_swap(minutes: int) -> bool:
@@ -706,6 +713,7 @@ def main():
     p.add_argument("--check", action="store_true")
     p.add_argument("--website", action="store_true", help="make the next library video")
     p.add_argument("--remake", type=int, help="make this lesson (or website day) again and swap it in")
+    p.add_argument("--take-down", action="store_true", help="with --remake: first set the public lesson and its Short to private")
     p.add_argument("--seconds", type=float)
     p.add_argument("--rewrite", action="store_true", help="ignore the saved draft and write the lesson again")
     args = p.parse_args()
