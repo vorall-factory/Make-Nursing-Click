@@ -78,7 +78,7 @@ for fb in (False, True):
     assert {t for _, t in instagram.SCHOOLS} | {t for _, t in instagram.HOME} | {"#newgradnurse", "#nursingstudent"} <= seen[fb], "a school never gets its turn"
 tag = lambda topic: instagram.hashtags(instagram.facts({"title": topic}), 0)[0]
 assert [tag(x) for x in ("Septic shock bundle", "Newborn care", "Insulin dosage", "Delegation", "Edema and fluid")] == [
-    "#icunurse", "#laboranddeliverynurse", "#nursingpharmacology", "#medsurgnurse", "#medsurgnurse"]
+    "#icunurse", "#laboranddeliverynurse", "#nursingpharmacology", "#nurseleader", "#medsurgnurse"]
 old = instagram.old_facts({"n": 5, "caption": "Master ER Triage 🩺\n\nThree cases.\n\nAsk\n\nWay\n\n#a"}, [{"n": 5, "video_id": "v5", "title": "ER Triage"}])
 assert (old["hook"], old["about"], old["video_id"]) == ("Master ER Triage", "Three cases.", "v5")
 
@@ -126,6 +126,15 @@ def call(self, method, path, **k):
     return {"permalink": "https://www.instagram.com/reel/x/"}
 
 
+ON = {}
+
+
+class YouTube:
+    def __init__(self, env): pass
+    def status(self, vid): return {"privacyStatus": ON.get(vid, "public")}
+
+
+google_io.YouTube = YouTube
 google_io.Drive, google_io.send_email = Drive, lambda *a: MAIL.append(a)
 instagram.Instagram.call, instagram.web_link, instagram.wipe = call, lambda p: "https://x/y.mp4", lambda: None
 q = lambda: json.loads(FILES["instagram.json"])
@@ -164,4 +173,31 @@ instagram.queue(Drive(), "f", S(4), 4, "x.mp4", now - dt.timedelta(hours=3)); MO
 codes = [instagram.run() for _ in range(4)]
 assert codes == [0, 0, 0, 1] and (len(IG), len(FB)) == (3, 2) and [i["n"] for i in q()["waiting"]] == [3] and len(MAIL) == 2, (codes, len(MAIL))
 assert q()["posted"][-1]["n"] == 4 and list(q()["posted"][-1]["links"]) == ["instagram"]
+# a private lesson never gets a post, and never blocks the next one
+rest(); MODE.update(ig=0, fb=0); ON["yt6"] = "private"
+for n in (6, 7):
+    instagram.queue(Drive(), "f", S(n), n, "x.mp4", now - dt.timedelta(hours=9 - n), f"yt{n}")
+instagram.run()
+assert q()["posted"][-1]["n"] == 7 and [i["n"] for i in q()["waiting"]] == [6, 3], q()
+# a lesson made again keeps the note that Instagram already has it
+x = q(); x["waiting"][0]["links"] = {"instagram": "there"}; FILES["instagram.json"] = json.dumps(x); ON.clear(); rest()
+instagram.queue(Drive(), "f", S(6), 6, "x.mp4", now - dt.timedelta(hours=3), "yt6b")
+before = len(IG); instagram.run()
+assert len(IG) == before and "youtu.be/yt6b" in FB[-1], "posted twice after a remake"
+# the list was overwritten and forgot the post: the account itself is asked first
+instagram.queue(Drive(), "f", S(8), 8, "x.mp4", now - dt.timedelta(hours=3), "yt8"); rest(); instagram.run()
+FILES["instagram.json"] = json.dumps({"waiting": [{"n": 8, "file_id": "z", "tries": 0, "post_after": (now - dt.timedelta(hours=2)).isoformat(), "facts": instagram.facts(S(8), "yt8")}]})
+before = (len(IG), len(FB)); instagram.run()
+assert (len(IG), len(FB)) == before, "posted twice after the list was lost"
+# every program topic gets the tags of its own unit
+from engine import curriculum  # noqa: E402
+unit = lambda topic, course: instagram.hashtags(instagram.facts({"title": "x", "curriculum_topic": topic, "classes": [course]}), 0, True)[0]
+want = {"laboratory values": "#medsurgnurse", "Fundamentals of Nursing": "#medsurgnurse", "stages of labor": "#laboranddeliverynurse", "hypertension": "#cardiacnurse",
+        "suicide risk assessment and safety": "#psychnurse", "placenta previa vs abruption": "#laboranddeliverynurse", "PTSD and trauma-informed care": "#psychnurse",
+        "cancer basics": "#oncologynurse", "thyroid meds": "#nursingpharmacology", "stroke": "#ednurse", "congenital heart defects": "#pedsnurse"}
+assert {k: unit(k, "") for k in want} == want, {k: unit(k, "") for k in want}
+for course, (_, topics) in curriculum.PROGRAM.items():
+    for topic in topics:
+        for n in range(3):
+            assert len(instagram.hashtags(instagram.facts({"title": "x", "curriculum_topic": topic, "classes": [course]}), n)) == 5
 print("[check] Instagram and Facebook all good")

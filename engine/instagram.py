@@ -2,7 +2,7 @@
 
 The lesson run saves the vertical video in Drive ("reels" folder) with its caption and time in instagram.json. The
 "Instagram" workflow looks every hour and posts what is due:
-  1. the video gets a public web link for a few minutes (branch "ig-media" of this repository, one file, wiped afterwards)
+  1. the video gets a public web link for a few minutes (a pre-release of this repository, deleted right after)
   2. Instagram fetches it from that link - its direct upload cuts off anything over about 30 seconds, the link does not
   3. the Facebook Page gets the same video, with the YouTube link to the full lesson
   4. both are noted down; before any second try the account is checked, so nothing is ever posted twice
@@ -37,7 +37,6 @@ KEEP = 9                       # reels waiting at most (3 days); older ones make
 STALE_DAYS = 4
 TRIES = 4
 APART_H = 2.5                  # never two Reels closer together than this
-BRANCH = "ig-media"
 
 # ------------------------------------------------------------------ captions and hashtags
 # OWNER RULE (Dec 22, 2026): strong nursing hashtags on both Instagram and Facebook - the major nursing schools and top programs,
@@ -56,14 +55,21 @@ PEOPLE = ["#nursingstudent", "#newgradnurse", "#nursingschool", "#futurenurse", 
 POPULAR = ["#nurselife", "#nursesofinstagram", "#registerednurse", "#rnlife", "#nurses", "#futurern"]
 EXAM = ["#nclex", "#nclexprep", "#nclexrn", "#nclexreview"]
 # the unit the lesson belongs to -> what those nurses follow (the first match wins)
-UNITS = [(r"triage|emergency|\ber\b|\bed\b|trauma|stroke|overdose|anaphyla", ["#ednurse", "#ernurse"]),
-         (r"pregnan|labor|postpartum|newborn|fetal|preeclampsia|obstetric|maternity", ["#laboranddeliverynurse", "#obnurse"]),
-         (r"pediatric|child|infant|toddler", ["#pedsnurse", "#pediatricnurse"]),
-         (r"psych|mental|schizo|bipolar|depress|anxiety|alcohol withdrawal", ["#psychnurse", "#mentalhealthnurse"]),
-         (r"\bicu\b|ventilat|shock|sepsis|septic|\bards\b|intubat|critical care|code blue|cardiac arrest", ["#icunurse", "#criticalcarenurse"]),
-         (r"heart|cardiac|ecg|ekg|rhythm|telemetry|infarction|angina|potassium", ["#cardiacnurse", "#telemetrynurse"]),
-         (r"drug|medication|dosage|insulin|heparin|pharm|antibiotic|opioid", ["#nursingpharmacology", "#pharmacology"]),
-         (r"surg|post-op|postop|drain|wound|ostomy", ["#medsurgnurse", "#surgicalnurse"])]
+UNITS = [(r"\bbirth|pregnan|\blabor\b|postpartum|newborn|fetal|preeclampsia|obstetric|maternity|prenatal|breastfeed|gestation|placenta|\brh\b", ["#laboranddeliverynurse", "#obnurse"]),
+         (r"pediatric|\bchild|infant|toddler|\brsv\b|croup|congenital|cystic fibrosis|immunization|growth and development|febrile", ["#pedsnurse", "#pediatricnurse"]),
+         (r"triage|emergency room|emergency department|\ber\b|\btrauma\b(?!-)|\bstroke\b|overdose|naloxone|anaphyla|disaster|head injury", ["#ednurse", "#ernurse"]),
+         (r"psych|\bmental|schizo|bipolar|\bmajor depress|\bdepression and|anxiety|\bptsd\b|suicid|ciwa|eating disorder|personality|agitated|seclusion", ["#psychnurse", "#mentalhealthnurse"]),
+         (r"\bicu\b|ventilator|\bshock\b|sepsis|septic|\bards\b|intubat|critical care|code blue|cardiac arrest|intracranial|rapid response|\babg\b", ["#icunurse", "#criticalcarenurse"]),
+         (r"\bheart\b|cardiac|\be[ck]g\b|rhythm|telemetry|infarction|\bmi\b|angina|hypertension|atherosclerosis|digoxin|beta blocker|ace inhibitor", ["#cardiacnurse", "#telemetrynurse"]),
+         (r"\bdrugs?\b|medication|\bmeds?\b|dosage|insulin|heparin|pharmacol|antibiotic|opioid|analgesic|vancomycin|corticosteroid|antiplatelet", ["#nursingpharmacology", "#pharmacology"]),
+         (r"cancer|oncolog|neutropeni|chemo", ["#oncologynurse", "#medsurgnurse"]),
+         (r"dialysis|kidney|\brenal\b", ["#dialysisnurse", "#medsurgnurse"]),
+         (r"older adult|dementia|nursing home|long-term care|polypharmacy|hospice|end-of-life", ["#geriatricnurse", "#medsurgnurse"]),
+         (r"delegat|prioriti|\bsbar\b|leadership|charge nurse|chain of command|staffing|scope of practice|incident report", ["#nurseleader", "#chargenurse"]),
+         (r"surger|surgical|post-op|pre-op|wound|ostomy|chest tube|joint replacement|fracture", ["#medsurgnurse", "#surgicalnurse"])]
+# no word of the topic says it: the course does
+COURSES = {"maternal": UNITS[0][1], "peds": UNITS[1][1], "mental": UNITS[3][1], "pharm": UNITS[6][1],
+           "leadership": UNITS[10][1], "community": ["#publichealthnurse", "#communityhealthnurse"]}
 OTHER_UNIT = ["#medsurgnurse", "#bedsidenurse"]
 PLAIN = set(PEOPLE + POPULAR + EXAM) | {"#makenursingclick", "#shorts", "#nursing", "#nurse", "#reels"}
 
@@ -73,7 +79,7 @@ def facts(script: dict, video_id: str = "") -> dict:
     yt = script.get("youtube") or {}
     return {"hook": str(yt.get("short_hook") or script.get("title") or "").strip().rstrip("."), "title": str(script.get("title") or ""),
             "about": str(yt.get("description") or "").strip().split("\n")[0][:600], "video_id": video_id,
-            "topic": str(script.get("curriculum_topic") or script.get("topic") or ""), "tags": [str(t) for t in yt.get("hashtags") or []][:6]}
+            "topic": str(script.get("curriculum_topic") or script.get("topic") or ""), "course": str((script.get("classes") or [""])[0]), "tags": [str(t) for t in yt.get("hashtags") or []][:6]}
 
 
 def schools(n: int, more: int) -> list[tuple[str, str]]:
@@ -82,8 +88,8 @@ def schools(n: int, more: int) -> list[tuple[str, str]]:
 
 
 def hashtags(f: dict, n: int, facebook: bool = False) -> list[str]:
-    text = f"{f['topic']} {f['title']} {f['hook']}".lower()
-    unit = next((tags for rule, tags in UNITS if re.search(rule, text)), OTHER_UNIT)
+    unit = next((tags for text in (f["topic"] or f["title"], ) for rule, tags in UNITS if re.search(rule, text.lower())), None) \
+        or COURSES.get(f.get("course", "")) or OTHER_UNIT
     own = ["#" + re.sub(r"[^a-z0-9]", "", t.lower()) for t in f["tags"]]
     topic = [t for t in own if 3 < len(t) <= 26 and t not in PLAIN and t not in unit]
     if facebook:
@@ -138,13 +144,14 @@ def clear(drive, items: list):
 def queue(drive, folder: str, script: dict, n: int, path: str, slot: dt.datetime, video_id: str = "") -> dict:
     """Saves the vertical video for Instagram and Facebook: it goes up an hour after the lesson is public. A lesson made again replaces its
     own waiting Reel."""
-    fid = drive.upload_file(_reels(drive, folder), path, f"reel_lesson_{n:04d}.mp4", "video/mp4")
-    q = drive.read_json(folder, QUEUE, {}) or {}
-    items = [i for i in q.get("waiting", []) if i.get("n") != n]
-    if any(d.get("n") == n for d in q.get("posted", [])):
+    if any(d.get("n") == n for d in (drive.read_json(folder, QUEUE, {}) or {}).get("posted", [])):
         print(f"[instagram] lesson {n} was posted before - not queued again")
-        return q
-    items.append({"n": n, "file_id": fid, "facts": facts(script, video_id), "tries": 0,
+        return {}
+    fid = drive.upload_file(_reels(drive, folder), path, f"reel_lesson_{n:04d}.mp4", "video/mp4")
+    q = drive.read_json(folder, QUEUE, {}) or {}      # read after the upload: the list is never older than a second
+    before = next((i for i in q.get("waiting", []) if i.get("n") == n), {})
+    items = [i for i in q.get("waiting", []) if i.get("n") != n]
+    items.append({"n": n, "file_id": fid, "facts": facts(script, video_id), "tries": 0, "links": before.get("links") or {},
                   "post_after": (slot + dt.timedelta(hours=1)).astimezone(dt.timezone.utc).isoformat()})
     items.sort(key=lambda i: i["post_after"])
     clear(drive, items[:-KEEP])
@@ -184,9 +191,9 @@ class Instagram:
                 return m.get("permalink") or "posted"
         return None
 
-    def reel(self, url: str, text: str) -> str:
+    def reel(self, url: str, text: str, hidden: bool = False) -> str:
         c = self.call("POST", f"{self.id}/media", media_type="REELS", video_url=url, caption=text, share_to_feed="true", thumb_offset=1500)
-        for _ in range(90):                          # Instagram fetches and checks the video first
+        for _ in range(72):                          # Instagram fetches and checks the video first
             st = self.call("GET", c["id"], fields="status_code,status")
             if st.get("status_code") == "FINISHED":
                 break
@@ -194,7 +201,9 @@ class Instagram:
                 raise RuntimeError(f"Instagram could not take the video: {st.get('status')}")
             time.sleep(10)
         else:
-            raise RuntimeError("Instagram was still working on the video after 15 minutes")
+            raise RuntimeError("Instagram was still working on the video after 12 minutes")
+        if hidden:                                   # a test: an unpublished video disappears by itself after a day
+            return c["id"]
         pid = self.call("POST", f"{self.id}/media_publish", creation_id=c["id"])["id"]
         try:
             return self.call("GET", pid, fields="permalink").get("permalink") or pid
@@ -215,7 +224,7 @@ class Instagram:
         extra = {"published": "false"} if hidden else {}
         vid = self.call("POST", f"{self.page_id}/videos", host="https://graph-video.facebook.com/v27.0", file_url=url, title=title[:200],
                         description=text, **extra)["id"]
-        for _ in range(90):
+        for _ in range(72):
             v = self.call("GET", vid, fields="status,permalink_url,length")
             st = (v.get("status") or {}).get("video_status")
             if st == "ready":
@@ -224,7 +233,7 @@ class Instagram:
             if st in ("error", "expired"):
                 raise RuntimeError(f"Facebook could not take the video: {str(v.get('status'))[:300]}")
             time.sleep(10)
-        raise RuntimeError("Facebook was still working on the video after 15 minutes")
+        raise RuntimeError("Facebook was still working on the video after 12 minutes")
 
 
 def fb_link(path) -> str:
@@ -232,51 +241,82 @@ def fb_link(path) -> str:
 
 
 # ------------------------------------------------------------------ a web link for a few minutes
-def _push(folder: str, message: str):
-    run = lambda *a: subprocess.run(["git", "-C", folder, *a], check=True, capture_output=True, text=True)
-    repo, tok = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_TOKEN"]
-    run("init", "-q", "-b", BRANCH)
-    run("add", "-A")
-    run("-c", "user.name=Make Nursing Click bot", "-c", "user.email=noreply@github.com", "commit", "-q", "--allow-empty", "-m", message)
-    try:
-        run("push", "-q", "-f", f"https://x-access-token:{tok}@github.com/{repo}.git", f"HEAD:{BRANCH}")
-    except subprocess.CalledProcessError as e:
-        raise RuntimeError("could not make the web link: " + (e.stderr or "")[-300:].replace(tok, "***")) from None
+# The video hangs on one hidden-away "pre-release" of this repository while Meta fetches it, and is deleted right after. (It used
+# to be a branch, but every video ever pushed there stays inside the repository: about 100 MB a day.)
+RELEASE = "social-video"
+
+
+def _gh(method: str, url: str, **k) -> requests.Response:
+    head = {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}", "Accept": "application/vnd.github+json"} | k.pop("headers", {})
+    if url.startswith("/"):
+        url = f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}{url}"
+    r = None
+    for n in range(3):
+        try:
+            r = requests.request(method, url, headers=head, timeout=300, **k)
+            if r.status_code < 500:
+                break
+        except requests.RequestException as e:
+            if n == 2:
+                raise RuntimeError(f"GitHub did not answer: {type(e).__name__}") from None
+        time.sleep(5)
+    return r
+
+
+def _release() -> dict:
+    r = _gh("GET", f"/releases/tags/{RELEASE}")
+    if r.status_code == 404:
+        r = _gh("POST", "/releases", json={"tag_name": RELEASE, "name": "Social video (used by the bot)", "prerelease": True, "make_latest": "false",
+                                           "body": "Holds one video for a few minutes while Instagram and Facebook fetch it. Always safe to delete."})
+    if r.status_code >= 300:
+        raise RuntimeError(f"could not make the web link: {r.status_code} {r.text[:200]}")
+    return r.json()
 
 
 def web_link(path: str) -> str:
-    """Puts the video on its own branch (a new name every time) and returns the public link once it answers."""
-    if os.path.getsize(path) > 95 * 1024 * 1024:
-        raise RuntimeError("the vertical video is over 95 MB")
-    name = f"{uuid.uuid4().hex}.mp4"
-    with tempfile.TemporaryDirectory() as d:
-        os.replace(path, os.path.join(d, name)) if os.stat(path).st_dev == os.stat(d).st_dev else subprocess.run(["cp", path, os.path.join(d, name)], check=True)
-        size = os.path.getsize(os.path.join(d, name))
-        _push(d, "Reel on its way to Instagram (wiped right after)")
-    url = f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/{BRANCH}/{name}"
+    """Puts the video online under a new name and returns the public link once it answers."""
+    wipe()                                       # whatever a stopped run left behind
+    rel, size = _release(), os.path.getsize(path)
+    with open(path, "rb") as f:
+        body = f.read()
+    r = _gh("POST", f"{rel['upload_url'].split('{')[0]}?name={uuid.uuid4().hex}.mp4", data=body, headers={"Content-Type": "video/mp4"})
+    if r.status_code >= 300:
+        raise RuntimeError(f"could not put the video online: {r.status_code} {r.text[:200]}")
+    url = r.json()["browser_download_url"]
     for _ in range(20):
-        r = requests.head(url, timeout=30, headers={"Accept-Encoding": "identity"})
-        if r.status_code == 200 and int(r.headers.get("content-length", 0)) == size:
+        r = requests.get(url, timeout=60, stream=True, headers={"Accept-Encoding": "identity"})
+        ok = r.status_code == 200 and int(r.headers.get("content-length", 0)) == size
+        r.close()
+        if ok:
             return url
         time.sleep(6)
-    raise RuntimeError("the web link did not answer")
+    raise RuntimeError("the web link did not answer (is the repository still public?)")
 
 
 def wipe():
-    with tempfile.TemporaryDirectory() as d:
-        with open(os.path.join(d, "README.md"), "w") as f:
-            f.write("Holds one video for a few minutes while Instagram fetches it. Always safe to delete.\n")
-        _push(d, "Empty")
+    for a in _release().get("assets", []):
+        _gh("DELETE", f"/releases/assets/{a['id']}")
 
 
 # ------------------------------------------------------------------ one run
-def due(q: dict, now: dt.datetime) -> dict | None:
+def on_youtube(video_id: str) -> bool:
+    """False only when YouTube clearly says the lesson can't be watched (private, deleted): these posts send people there."""
+    if not video_id:
+        return True
+    try:
+        v = google_io.YouTube("YT_REFRESH_TOKEN").status(video_id)
+        return v.get("privacyStatus") in ("public", None) if v else False
+    except Exception as e:
+        print(f"[instagram] YouTube could not be asked ({str(e)[:120]}) - going on")
+        return True
+
+
+def due(q: dict, now: dt.datetime) -> list[dict]:
     when = dt.datetime.fromisoformat
     last = max((when(p["at"]) for p in q.get("posted", []) if p.get("at")), default=None)
     if last and now - last < dt.timedelta(hours=APART_H):
-        return None
-    ready = [i for i in q.get("waiting", []) if when(i["post_after"]) <= now]
-    return ready[0] if ready else None
+        return []
+    return [i for i in q.get("waiting", []) if when(i["post_after"]) <= now]
 
 
 def run(check: bool = False) -> int:
@@ -310,6 +350,8 @@ def run(check: bool = False) -> int:
             print(f"[instagram] PROBLEM: the token stops working on {dt.datetime.fromtimestamp(info['expires_at'], dt.timezone.utc):%b %d, %Y} - "
                   "make the never-expiring Page token")
             return 1
+        if info.get("data_access_expires_at"):
+            print(f"[instagram] Meta may ask for a new login after {dt.datetime.fromtimestamp(info['data_access_expires_at'], dt.timezone.utc):%b %d, %Y}")
         print("[instagram] ready to post")
         return 0
 
@@ -317,7 +359,14 @@ def run(check: bool = False) -> int:
     folder = drive.ensure_folder(cfg["drive_folder"], "root")
     q = drive.read_json(folder, QUEUE, {}) or {}
     old = [i for i in q.get("waiting", []) if now - dt.datetime.fromisoformat(i["post_after"]) > dt.timedelta(days=STALE_DAYS)]
-    item = due(dict(q, waiting=[i for i in q.get("waiting", []) if i not in old]), now)
+    history = (drive.read_json(folder, "state.json", {}) or {}).get("history", [])
+    item = f = None
+    for i in due(dict(q, waiting=[i for i in q.get("waiting", []) if i not in old]), now):
+        f = i.get("facts") or old_facts(i, history)
+        if on_youtube(f["video_id"]):
+            item = i
+            break
+        print(f"[instagram] lesson {i['n']} is not public on YouTube - its video waits (dropped after {STALE_DAYS} days)")
 
     def save(links: dict | None = None, tried: bool = False):
         """Reads the list again first: a lesson run may have added a video in the meantime. A video leaves the list when both
@@ -341,17 +390,15 @@ def run(check: bool = False) -> int:
             clear(drive, old)
         print(f"[instagram] nothing due ({len(q.get('waiting', []))} waiting)")
         return 0
-    n, links, wrong, login = item["n"], dict(item.get("links") or {}), [], False
-    f = item.get("facts") or old_facts(item, (drive.read_json(folder, "state.json", {}) or {}).get("history", []))
+    n, links, wrong = item["n"], dict(item.get("links") or {}), []
     try:
         meta = Instagram(token)
         words = {"instagram": caption(f, n), "facebook": caption(f, n, facebook=True)}
-        if item.get("tries"):                         # an earlier try may have gone through after all
-            for place, look in (("instagram", meta.find), ("facebook", meta.find_facebook)):
-                if place not in links and (there := look(words[place])):
-                    print(f"[{place}] an earlier try did post it")
-                    links[place] = there
-                    save({place: there})
+        for place, look in (("instagram", meta.find), ("facebook", meta.find_facebook)):     # always look first: never twice
+            if place not in links and (there := look(words[place])):
+                print(f"[{place}] it is already there")
+                links[place] = there
+                save({place: there})
         if len(links) < 2:
             with tempfile.TemporaryDirectory() as d:
                 path = os.path.join(d, "reel.mp4")
@@ -380,8 +427,9 @@ def run(check: bool = False) -> int:
         clear(drive, old + [item])
         return 0
     save(tried=True)
+    clear(drive, old)
     tries, text = item.get("tries", 0) + 1, "\n".join(wrong)
-    login = "OAuthException" in text or "the token opens" in text
+    login = '"code":190' in text or "the token opens" in text     # 190 = the login; Meta calls every error "OAuthException"
     if tries >= TRIES:
         clear(drive, [item])
     if tries in (2, TRIES) or (login and tries == 1):
@@ -396,11 +444,11 @@ def old_facts(item: dict, history: list) -> dict:
     parts = str(item.get("caption") or "").split("\n\n")
     h = next((x for x in history if x.get("n") == item["n"]), {})
     return {"hook": parts[0].replace("🩺", "").strip(), "about": parts[1] if len(parts) > 3 else "", "title": h.get("title", ""),
-            "video_id": h.get("video_id", ""), "topic": h.get("curriculum_topic", ""), "tags": []}
+            "video_id": h.get("video_id", ""), "topic": h.get("curriculum_topic", ""), "course": (h.get("classes") or [""])[0], "tags": []}
 
 
-def try_facebook() -> int:
-    """Sends a hidden 2:50 test video to the Page, checks that Facebook keeps its full length, and removes it again."""
+def try_hidden() -> int:
+    """Sends a hidden 2:50 test video to Instagram and the Page, checks that the full length is taken, and removes it again."""
     import imageio_ffmpeg
     meta = Instagram(os.environ["META_MNC_TOKEN"].strip())
     with tempfile.TemporaryDirectory() as d:
@@ -409,7 +457,10 @@ def try_facebook() -> int:
                         "-i", "sine=f=330:d=170", "-c:v", "libx264", "-preset", "veryfast", "-b:v", "900k", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", "aac",
                         "-shortest", "-movflags", "+faststart", path], check=True)
         try:
-            vid, link = meta.facebook(web_link(path), "Hidden test", "Hidden test of the bot", hidden=True)
+            url = web_link(path)
+            meta.reel(url, "Hidden test of the bot", hidden=True)
+            print("[instagram] hidden test: the 2:50 video was accepted (not published)")
+            vid, link = meta.facebook(url, "Hidden test", "Hidden test of the bot", hidden=True)
         finally:
             wipe()
     v = meta.call("GET", vid, fields="length,published")
@@ -423,6 +474,6 @@ def try_facebook() -> int:
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--check", action="store_true")
-    p.add_argument("--try-facebook", action="store_true")
+    p.add_argument("--try-hidden", action="store_true")
     a = p.parse_args()
-    raise SystemExit(try_facebook() if a.try_facebook else run(a.check))
+    raise SystemExit(try_hidden() if a.try_hidden else run(a.check))

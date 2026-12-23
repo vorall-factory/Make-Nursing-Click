@@ -500,7 +500,7 @@ Question shape: {{"after_scene": 0, "reflect": ["..."], "lead_in": "...", "type"
 Scene shape: {{"set": "{case['set']}" (or another set id of the plan when the story moves), "clock": "HH:MM",
   "card": "short on-screen card like 'ROOM 512 - 7:40 AM' or 'LATER THAT NIGHT'", "characters": ["ids on screen, max 3"],
   "lines": [the lines of this scene, in order]}}
-{LINE_SHAPE}
+{LINE_SHAPE.replace("a coworker id|", f"a coworker id|{pat['id']}|")}
 Use exactly these key names. What someone says goes in "text" and is really said out loud by "who"; what happens is told by the narrator.
 Return JSON: {{"scenes": [2-4 scene objects], "questions": [...]}}"""
     out = _ask(prompt, model, 0.85, "scenes")

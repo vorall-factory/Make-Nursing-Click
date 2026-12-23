@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "check = prove Instagram is connected (posts nothing) · post = post the video that is due · try_facebook = hidden 2:50 test on the Page, removed again"
+        description: "check = prove Instagram is connected (posts nothing) · post = post the video that is due · try_hidden = hidden 2:50 test on Instagram and Facebook, nobody sees it"
         type: choice
-        options: [check, post, try_facebook]
+        options: [check, post, try_hidden]
         default: check
 
 concurrency:
@@ -17,16 +17,17 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write          # only for the "ig-media" branch, where Instagram fetches the video
+  contents: write          # only for the pre-release "social-video", where Meta fetches the video
 
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
       META_MNC_TOKEN: ${{ secrets.META_MNC_TOKEN }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PYTHONUNBUFFERED: "1"
@@ -41,5 +42,5 @@ jobs:
         run: |
           ARGS=""
           [ "${{ inputs.mode }}" = "check" ] && ARGS="--check"
-          [ "${{ inputs.mode }}" = "try_facebook" ] && { pip install -q imageio-ffmpeg; ARGS="--try-facebook"; }
+          [ "${{ inputs.mode }}" = "try_hidden" ] && { pip install -q imageio-ffmpeg; ARGS="--try-hidden"; }
           python -m engine.instagram $ARGS
