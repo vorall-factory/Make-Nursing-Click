@@ -656,10 +656,8 @@ def _clean_case(out: dict, case: dict, patient: dict | None = None) -> dict:
             "patient_char": patient, "scenes": scenes, "questions": qs[:3]}
 
 
-def review_case(pl: dict, written: dict, model: str) -> tuple[bool, dict, list]:
-    """OWNER RULE - extra accuracy layer: a separate clinical review of the case before it can air.
-    Returns (ok, case, issues). The reviewer fixes what it can; anything unsafe or uncertain is removed."""
-    prompt = f"""You are a strict nursing faculty reviewer (BSN educator, NCLEX item writer). Review this case from an
+def _review_prompt(pl: dict, shape: str) -> str:
+    return f"""You are a strict nursing faculty reviewer (BSN educator, NCLEX item writer). Review this case from an
 AI-made nursing study video on "{pl['topic']}" for CLINICAL ACCURACY and SAFETY before it is published.
 Check every line, exam explanation, question, answer key and rationale for:
  - wrong facts, outdated practice, wrong normal ranges, wrong drug class/action/side effect
@@ -670,12 +668,13 @@ Check every line, exam explanation, question, answer key and rationale for:
  - answer keys that are wrong, ambiguous (two best answers) or don't match the rationale
  - anything that sounds like personal medical advice to viewers, or graphic content
  - lines a listener could not follow (too hard), keeping the correct medical term with a plain explanation
-CASE: {_j(written)}
-Return JSON: {{"ok": true|false (true only if the case is accurate as returned), "issues": ["each problem you found"],
- "case": {{the full corrected case in exactly the same shape: "scenes", "questions" (keep each question's "after_scene")}} }}
+{shape}
 If something cannot be made accurate, delete it from the case."""
-    out = _ask(prompt, model, 0.2, "case", strong=True)
-    fixed = out.get("case") if isinstance(out.get("case"), dict) else None
+
+
+def _verdict(out: dict, written: dict) -> tuple[bool, dict, list]:
+    """What the reviewer said about one case: (ok, the corrected case, issues)."""
+    fixed = out.get("case") if isinstance(out.get("case"), dict) and out["case"] else None
     issues = [x for x in _list(out.get("issues")) if _str(x)]
     if fixed:
         fixed = _clean_case(fixed, {"set": written["scenes"][0]["set"] if written["scenes"] else "patient_room",
@@ -684,6 +683,39 @@ If something cannot be made accurate, delete it from the case."""
         if not fixed["scenes"]:
             fixed = None
     return out.get("ok") is True or str(out.get("ok")).lower() == "true", fixed or written, issues
+
+
+def review_case(pl: dict, written: dict, model: str) -> tuple[bool, dict, list]:
+    """OWNER RULE - extra accuracy layer: a separate clinical review of the case while the lesson is being written.
+    Returns (ok, case, issues). The reviewer fixes what it can; anything unsafe or uncertain is removed.
+    This first check uses the lite model. The finished lesson then goes to the best model in review_again()."""
+    return _verdict(_ask(_review_prompt(pl, f"""CASE: {_j(written)}
+Return JSON: {{"ok": true|false (true only if the case is accurate as returned), "issues": ["each problem you found"],
+ "case": {{the full corrected case in exactly the same shape: "scenes", "questions" (keep each question's "after_scene")}} }}"""),
+                         model, 0.2, "case"), written)
+
+
+def review_all(pl: dict, cases: list[dict], model: str) -> list[tuple[bool, dict, list] | None]:
+    """The best model reads every case of the lesson in ONE request: its free limit is only a few requests a day, and one
+    per case left most library videos waiting. A case it says nothing about comes back as None and keeps waiting."""
+    out = _ask(_review_prompt(pl, f"""There are {len(cases)} cases. Check each one completely, as strictly as if it were the only one.
+CASES: {_j(cases)}
+Return JSON: {{"reviews": [exactly one per case, in the same order: {{"n": the case's place in the list (the first is 1),
+ "ok": true|false (true only if the case is accurate as returned), "issues": ["each problem you found"],
+ "case": null when nothing had to change, otherwise {{the full corrected case in exactly the same shape: "scenes",
+ "questions" (keep each question's "after_scene")}} }}]}}"""), model, 0.2, "reviews", strong=True)
+    said = {str(r.get("n")): r for r in _list(out.get("reviews")) if isinstance(r, dict)}
+    found = []
+    for i, case in enumerate(cases, 1):
+        one = said.get(str(i))
+        if one is None or "ok" not in one:
+            found.append(None)
+            continue
+        ok, fixed, issues = _verdict(one, case)
+        if issues and not isinstance(one.get("case"), dict):   # it names a problem but did not send the corrected case
+            ok = False
+        found.append((ok, fixed, issues))
+    return found
 
 
 def write_recap(pl: dict, model: str, website: bool = False) -> list[dict]:
@@ -826,23 +858,33 @@ def light_reviews(script: dict) -> list[str]:
 
 def review_again(script: dict, model: str) -> None:
     """A saved draft whose reviews were light: those cases are reviewed again, now with the best model if it has room."""
-    todo = light_reviews(script)
-    kept, room = [], True
+    names = light_reviews(script)
+    todo = [c for c in script["cases"] if c["title"] in names]
+    log = {c["title"]: next(r for r in script["review"] if r["case"] == c["title"] and r.get("light")) for c in todo}
+    now, done = {c["title"]: c for c in todo}, {}
+    for _ in range(2):                                         # a case it refuses is corrected and checked one more time
+        waiting = [now[t] for t in now if t not in done or not done[t]]
+        if not waiting:
+            break
+        answers = review_all(script, waiting, model)
+        if gemini.last_was_lite():                             # no room left: whatever is not cleared keeps waiting
+            break
+        for case, said in zip(waiting, answers):
+            if said is None:
+                continue
+            ok, fixed, issues = said
+            now[case["title"]] = fixed
+            done[case["title"]] = ok and bool(fixed["questions"])
+            log[case["title"]]["issues"] = log[case["title"]]["issues"] + issues
+    kept = []
     for c in script["cases"]:
-        if room and c["title"] in todo:
-            ok, fixed, issues = review_case(script, c, model)
-            strong = room = not gemini.last_was_lite()         # no room left: the other cases keep waiting too
-            if strong and not ok:
-                ok, fixed, more = review_case(script, fixed, model)
-                issues += more
-                strong = room = not gemini.last_was_lite()
-            log = next(r for r in script["review"] if r["case"] == c["title"] and r.get("light"))
-            if strong:
-                log.update(cleared=ok and bool(fixed["questions"]), light=False, issues=log["issues"] + issues)
-                print(f"[lesson] '{c['title']}' reviewed again with the best model: {'cleared' if log['cleared'] else 'dropped'}")
-                if not log["cleared"]:
-                    continue
-                c = fixed
+        t = c["title"]
+        if t in done:
+            log[t].update(cleared=done[t], light=False)
+            print(f"[lesson] '{t}' reviewed again with the best model: {'cleared' if done[t] else 'dropped'}")
+            if not done[t]:
+                continue
+            c = now[t]
         kept.append(c)
     if len(kept) < 2:
         raise RuntimeError("fewer than 2 cases passed the stronger clinical review - writing a new episode")

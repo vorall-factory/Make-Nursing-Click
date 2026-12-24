@@ -26,6 +26,7 @@ class Drive:
 
 
 MADE = []
+BIG = [0]                   # how many times the best model was asked to review
 
 
 class YouTube:
@@ -59,7 +60,13 @@ def answer(prompt, model="", temperature=1.0, light=False):
                 "teaser": "Next time, " + nxt.group(1) if nxt else "", "cases": [case(1, "Mrs. Ann Reed", "female"), case(2, "Mr. Bo Lane", "male"), case(3, "Mrs. Cy Dean", "female")]}
     if "strict nursing faculty reviewer (BSN" in prompt:
         if REJECT[0] and not LITE_ONLY[0]:
-            return {"ok": False, "issues": ["wrong"], "case": {}}
+            if "CASES: " not in prompt:
+                return {"ok": True, "issues": [], "case": json.loads(prompt.split("CASE: ", 1)[1].split("\nReturn JSON", 1)[0])}
+            return {"reviews": [{"n": i, "ok": False, "issues": ["wrong"], "case": None} for i in (1, 2, 3)]}
+        if "CASES: " in prompt:                                # the whole lesson in one request
+            BIG[0] += 1
+            n = len(json.loads(prompt.split("CASES: ", 1)[1].split("\nReturn JSON", 1)[0]))
+            return {"reviews": [{"n": i + 1, "ok": True, "issues": [], "case": None} for i in range(n)]}
         body = prompt.split("CASE: ", 1)[1].split("\nReturn JSON", 1)[0]
         return {"ok": True, "issues": [], "case": json.loads(body)}
     if "SELECT ALL THAT APPLY question" in prompt:
@@ -124,8 +131,9 @@ assert {p["story"] for p in json.loads(FILES["bible.json"])["patients"].values()
 LITE_ONLY[0] = True
 before = len(VIDEOS)
 assert go() == 0 and len(VIDEOS) == before and "draft_lesson_4.json" in FILES, "a lite-only lesson must wait while there is time"
-LITE_ONLY[0] = False
+LITE_ONLY[0], BIG[0] = False, 0
 assert go() == 0 and state()["history"][-1]["n"] == 4 and not lesson.light_reviews(json.loads(FILES["draft_lesson_4.json"]))
+assert BIG[0] == 1, f"the best model must check a whole lesson in one request, not {BIG[0]}: its free limit is small"
 
 # 3. close to its slot it goes out anyway, with a warning email; a lesson the best model rejects is written again
 LITE_ONLY[0], NOW[0] = True, dt.datetime(2026, 12, 23, 23, 0, tzinfo=NY)
