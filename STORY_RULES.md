@@ -57,7 +57,7 @@ changes, change the code named beside it and this page together. Do not copy rul
 
 ## Words
 - Easy to follow by listening once. The correct medical word stays, then plain words explain it. (`plain.py`)
-- Tags: 400-450 characters, only about the topic. No old years.
+- YouTube: no tags, no hashtags, only a brief description (owner rule, Dec 25, 2026).
 
 ## Changing a finished video
 - `remake` in the lesson or website workflow makes a video again with today's code and swaps it in. The old one is set to

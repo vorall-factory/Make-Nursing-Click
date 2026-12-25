@@ -10,7 +10,7 @@ schedule:   # OWNER RULE: 3 lessons a day, 7 days a week (5 AM, 12 PM, 7 PM New 
   slots: ["05:00", "12:00", "19:00"]
   minutes: 17                     # target lesson length (15-20 min)
 
-# OWNER RULE - TAGS: 400-450 characters of tags on every lesson; these fill the space
+# OWNER RULE (Dec 25, 2026): no tags and no hashtags on YouTube, only a brief description. This list is not sent to YouTube
 tag_fill: ["make nursing click", "nursing school", "nursing student", "nclex review", "nclex questions", "nclex rn",
            "nursing lecture", "nursing school study", "nursing made easy", "nursing animation", "nurse life",
            "new grad nurse", "pharmacology nursing", "med surg nursing", "fundamentals of nursing", "nursing exam",

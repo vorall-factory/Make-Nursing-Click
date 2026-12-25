@@ -95,21 +95,12 @@ def next_slot(cfg: dict, taken: set[str], now: dt.datetime) -> dt.datetime:
 
 def description(script: dict, cfg: dict) -> str:
     yt = script.get("youtube", {})
-    classes = ", ".join(lesson.CLASSES[c][0] for c in script.get("classes", []) if c in lesson.CLASSES)
-    cases = "\n".join(f"• Case {i + 1}: {c.get('title', '')}" for i, c in enumerate(script.get("cases", [])))
-    parts = [str(yt.get("description") or "").strip(),
-             f"📚 Classes: {classes}" if classes else "",
-             f"🎯 NCLEX focus: {script['client_need']}" if script.get("client_need") else "",
-             f"🩺 In this lesson:\n{cases}" if cases else "",
-             f"🧠 Think like a nurse: {script['think_like_a_nurse']}" if script.get("think_like_a_nurse") else "",
-             "🎬 New lessons every day at 5 AM, 12 PM and 7 PM (New York time). Subscribe and study without the pain.",
-             AI_NOTE, NCLEX_NOTE, NOT_ADVICE,
-             " ".join((yt["hashtags"] if isinstance(yt.get("hashtags"), list) and yt["hashtags"] else ["#MakeNursingClick", "#NursingSchool", "#NCLEX"])[:3])]
-    return "\n\n".join(p for p in parts if p)[:4900]
+    # OWNER RULE (Dec 25, 2026): a brief description, no hashtags. The three notes stay, as small print.
+    return "\n\n".join(p for p in (google_io.brief(yt.get("description")), " ".join((NOT_ADVICE, AI_NOTE, NCLEX_NOTE))) if p)[:4900]
 
 
 def yt_tags(raw: list, fill: list | None = None) -> list[str]:
-    """The lesson's own tags, then the show's tag_fill list; google_io.fit_tags keeps 400-450 characters."""
+    """The lesson's own tags, then the show's tag_fill list; YouTube gets no tags (owner rule, Dec 25, 2026): the site and the state still use them."""
     out = []
     for t in list(raw) + [SHOW] + list(fill or []):
         t = str(t).replace("<", "").replace(">", "").replace("#", "").strip()
@@ -388,8 +379,8 @@ def post_short(yt, ep, script: dict, wav: str, vid: str, slot: dt.datetime, tags
     sl = vertical_cut(ep, script, wav, sm)
     hook = script.get("youtube", {}).get("short_hook") or script["title"]
     spub = (slot + dt.timedelta(hours=SHORT_DELAY_H)).astimezone(dt.timezone.utc)
-    meta = {"title": f"{hook} #nursingschool #shorts"[:100],
-            "description": f"▶️ Full lesson: https://youtu.be/{vid}\n\n{AI_NOTE}\n{NCLEX_NOTE}\n\n#shorts #MakeNursingClick #NursingSchool",
+    meta = {"title": f"{hook}"[:100],
+            "description": f"▶️ Full lesson: https://youtu.be/{vid}\n\n{AI_NOTE}\n{NCLEX_NOTE}",
             "tags": tags}
     if shelf:
         try:                                     # Instagram never stops the YouTube side

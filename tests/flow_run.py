@@ -33,7 +33,8 @@ class YouTube:
     def __init__(self, env): pass
     def upload(self, path, meta, when, category_id="", notify=True):
         meta = google_io.safe_meta(meta)
-        assert 400 <= google_io.tags_length(meta["tags"]) <= 450, "tags must be 400-450 characters"
+        m = google_io.safe_meta(meta)
+        assert m["tags"] == [] and "#" not in m["title"] + m["description"], "no tags, no hashtags (owner rule)"
         vid = f"v{max([int(v[1:]) for v in VIDEOS if v[1:].isdigit()] or [0]) + len(MADE) + 1}"; MADE.append(vid)
         VIDEOS[vid] = {"title": meta["title"], "publishAt": when, "privacyStatus": "private" if when else "unlisted", "about": meta["description"]}
         return vid
