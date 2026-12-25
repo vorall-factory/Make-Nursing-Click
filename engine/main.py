@@ -746,6 +746,10 @@ def main():
             if attempt == 2:
                 args.rewrite = True
             time.sleep(60)
+    if args.website and "passed the stronger clinical review" in err:
+        # not a breakdown: the medical check did its job. The next run writes a new one, and the watchdog speaks up if the day falls behind
+        print("[website] the medical check turned this lesson down - nothing was uploaded, the next run writes a new one")
+        return
     if err:
         try:
             cfg = load_cfg()
